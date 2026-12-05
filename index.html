@@ -75,6 +75,22 @@ h1,h2,p{margin:0}
 .item.active .item-meta.busy{color:var(--blue)}
 .item-fix{padding:0 10px 10px;display:flex}
 .item-fix .btn{flex:1;color:var(--red);border-color:#f0b4af}
+.sum{flex:none;margin-bottom:-4px;padding:0 6px;display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700}
+.sum-line{display:flex;justify-content:space-between;gap:8px}
+.sum-line em{font-style:normal;color:#ffd5d1}
+.sum .bar{height:6px;background:var(--green-deep)}
+.sum .bar>*{background:var(--sun)}
+.bar.working>*{width:100%!important;background:repeating-linear-gradient(115deg,var(--sun) 0 9px,rgba(255,207,36,.3) 9px 18px);background-size:39.7px 100%;animation:run 1s linear infinite}
+.item.active .bar.working>*{background:repeating-linear-gradient(115deg,var(--green) 0 9px,rgba(5,122,74,.3) 9px 18px);background-size:39.7px 100%}
+@keyframes run{to{background-position:39.7px 0}}
+.tick{flex:none;width:30px;height:30px;margin-left:10px;border-radius:50%;background:#38d98a;color:#03472b;display:flex;align-items:center;justify-content:center}
+.tick+.item-main{padding-left:10px}
+.item.active .tick{background:var(--green);color:#fff}
+.tick.new{animation:pop .4s ease-out}
+.tick.new path{stroke-dasharray:24;animation:draw .45s .15s ease-out backwards}
+@keyframes pop{from{transform:scale(.4)}}
+@keyframes draw{from{stroke-dashoffset:24}}
+.item-fix .btn-retry{background:var(--sun);border-color:var(--sun);color:#1f1a00;font-weight:800;gap:8px;display:inline-flex;align-items:center;justify-content:center}
 .remove{color:inherit}
 .remove:hover{background:rgba(0,0,0,.14)}
 .item .bar{background:rgba(120,160,138,.4)}
@@ -110,7 +126,6 @@ details#settings .grow{flex:1}
 .key-box .row .field{flex:1}
 .key-box small{font-size:12.5px;line-height:1.5}
 .side .key-box{padding:12px;border-radius:14px;background:#fff;color:var(--ink)}
-.progress-head{display:flex;justify-content:space-between;font-weight:700;font-size:13px}
 #run-hint{font-size:12.5px;color:#d5f7e4;text-align:center;line-height:1.4}
 #run-hint:empty{display:none}
 .btn-ghost{background:transparent;color:#fff;border-color:#6fcf9d}
@@ -275,14 +290,15 @@ details#settings .grow{flex:1}
  .player video{max-height:20vh}
 }
 @media (min-width:600px) and (max-width:860px) and (max-height:500px){
- body.files-open .side{display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto auto auto minmax(0,1fr) auto;gap:8px 14px}
- .side .list-tools{grid-column:1;grid-row:5}
+ body.files-open .side{display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto auto auto auto minmax(0,1fr) auto;gap:8px 14px}
+ .side .list-tools{grid-column:1;grid-row:6}
+ .side .sum{grid-column:1;grid-row:4;margin:0}
  .side .brand{grid-column:1/-1;grid-row:1}
  #side-key-slot,.side .key-pill{grid-column:1;grid-row:2}
  .side .drop{grid-column:1;grid-row:3;min-height:76px;flex-direction:row;padding:8px 12px}
  .drop svg{width:24px;height:24px}
- .side-scroll{grid-column:1;grid-row:4}
- .side .controls{grid-column:2;grid-row:2/6;border:0;padding:0;overflow-y:auto}
+ .side-scroll{grid-column:1;grid-row:5}
+ .side .controls{grid-column:2;grid-row:2/7;border:0;padding:0;overflow-y:auto}
  .settings-body{max-height:none}
  .menu{max-height:calc(100dvh - 76px)}
  .player{padding-top:8px;padding-bottom:8px}
@@ -292,7 +308,7 @@ details#settings .grow{flex:1}
  .side .drop{min-height:104px;gap:8px;padding:10px 12px}
  .controls{gap:8px;padding-top:8px}
 }
-@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}.spinner{animation-duration:3s}}
+@media (prefers-reduced-motion:reduce){.bar.working>*,.tick,.tick path{animation:none!important}*{transition:none!important;scroll-behavior:auto!important}.spinner{animation-duration:3s}}
 </style>
 </head>
 <body>
@@ -319,6 +335,8 @@ details#settings .grow{flex:1}
       <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
       Добавить файлы
     </button>
+
+    <div id="queue-sum" class="sum hidden"><div class="sum-line"><span id="sum-done"></span><em id="sum-err"></em></div><div class="bar"><div id="sum-bar" style="width:0"></div></div></div>
 
     <div class="side-scroll">
       <div id="file-queue-section" class="queue hidden">
@@ -355,10 +373,6 @@ details#settings .grow{flex:1}
           </label>
         </div>
       </details>
-      <div id="batch-progress-box" class="label hidden">
-        <div class="progress-head"><span id="batch-progress-label"></span><span id="batch-progress-percent"></span></div>
-        <div class="bar"><div id="batch-progress-bar" style="width:0"></div></div>
-      </div>
       <button type="button" id="transcribe-btn" class="btn btn-sun" disabled><span id="transcribe-btn-text">Расшифровать</span></button>
       <button type="button" id="cancel-btn" class="btn hidden">Отменить расшифровку</button>
       <button type="button" id="transcribe-single-btn" class="btn btn-ghost hidden">Только выбранный файл</button>
@@ -579,10 +593,6 @@ details#settings .grow{flex:1}
 
         const targetLangSelect = document.getElementById('target-lang');
 
-        const batchProgressBox = document.getElementById('batch-progress-box');
-        const batchProgressLabel = document.getElementById('batch-progress-label');
-        const batchProgressPercent = document.getElementById('batch-progress-percent');
-        const batchProgressBar = document.getElementById('batch-progress-bar');
 
         const transcribeBtn = document.getElementById('transcribe-btn');
         const transcribeBtnText = document.getElementById('transcribe-btn-text');
@@ -848,7 +858,6 @@ details#settings .grow{flex:1}
             activeFileId = null;
             fileInput.value = '';
             loadPlayerForActiveFile();
-            batchProgressBox.classList.add('hidden');
             updateUI();
             closeFiles();
             showUndo('Список файлов очищен', () => {
@@ -975,6 +984,8 @@ details#settings .grow{flex:1}
             return ['', `Ожидает, ${formatBytes(item.size)}`];
         }
 
+        const CHECK_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+        const RETRY_ICON = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg>';
         const CLOSE_ICON = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
         function renderQueueList() {
@@ -987,24 +998,36 @@ details#settings .grow{flex:1}
             fileQueue.forEach(item => {
                 const [kind, text] = queueStatus(item);
                 const keyProblem = item.keyError && (item.status === 'error' || item.notice);
+                const canRetry = !keyProblem && (item.status === 'error' || item.notice) && !isProcessingBatch;
+                if (item.status !== 'done') item.doneShownAt = item.status === 'pending' ? item.doneShownAt : 0;
+                if (item.status === 'done' && item.doneShownAt === 0) item.doneShownAt = Date.now();
                 const row = document.createElement('div');
                 row.className = `item${item.id === activeFileId ? ' active' : ''}`;
                 row.dataset.id = item.id;
                 row.innerHTML = `
                     <div class="item-row">
+                        ${item.status === 'done' && !item.notice && !item.warning ? `<span class="tick${Date.now() - item.doneShownAt < 700 ? ' new' : ''}" aria-hidden="true">${CHECK_ICON}</span>` : ''}
                         <button type="button" class="item-main" title="${escapeHtml(item.name)}"${item.id === activeFileId ? ' aria-current="true"' : ''}>
                             <span class="item-name">${escapeHtml(item.name)}</span>
-                            <span class="bar${item.status === 'uploading' ? '' : ' hidden'}"><span style="width:${item.percent || 0}%"></span></span>
+                            <span class="bar${item.status === 'processing' ? ' working' : ''}${item.status === 'uploading' || item.status === 'processing' ? '' : ' hidden'}"><span style="width:${item.percent || 0}%"></span></span>
                             <span class="item-meta ${kind}">${escapeHtml(text.length > 90 ? `${text.slice(0, 88)}…` : text)}</span>
                         </button>
                         <button type="button" class="icon-btn remove" aria-label="Убрать из списка: ${escapeHtml(item.name)}">${CLOSE_ICON}</button>
                     </div>
-                    ${keyProblem ? '<div class="item-fix"><button type="button" class="btn">Сменить ключ</button></div>' : ''}`;
+                    ${keyProblem ? '<div class="item-fix"><button type="button" class="btn">Сменить ключ</button></div>' : ''}
+                    ${canRetry ? `<div class="item-fix"><button type="button" class="btn btn-retry">${RETRY_ICON}Повторить</button></div>` : ''}`;
                 row.querySelector('.item-main').addEventListener('click', () => selectActiveFile(item.id));
                 row.querySelector('.remove').addEventListener('click', (e) => removeFileFromQueue(item.id, e));
                 if (keyProblem) row.querySelector('.item-fix button').addEventListener('click', openKeyEditor);
+                if (canRetry) row.querySelector('.btn-retry').addEventListener('click', () => { selectActiveFile(item.id); runBatchTranscription(true); });
                 fileQueueList.appendChild(row);
             });
+            const done = fileQueue.filter(f => f.status === 'done').length;
+            const failed = fileQueue.filter(f => f.status === 'error').length;
+            document.getElementById('queue-sum').classList.toggle('hidden', fileQueue.length < 2 || (!done && !failed && !isProcessingBatch));
+            document.getElementById('sum-done').textContent = `Готово ${done} из ${fileQueue.length}`;
+            document.getElementById('sum-err').textContent = failed ? `с ошибкой: ${failed}` : '';
+            document.getElementById('sum-bar').style.width = `${fileQueue.length ? Math.round(done / fileQueue.length * 100) : 0}%`;
             if (keep) {
                 const again = fileQueueList.querySelector(`[data-id="${keep[0]}"] .${keep[1].split(' ').pop()}`);
                 if (again) again.focus({ preventScroll: true });
@@ -1593,17 +1616,7 @@ details#settings .grow{flex:1}
             isProcessingBatch = true;
             batchAbort = new AbortController();
             const total = targets.length;
-            let completed = 0;
             let successCount = 0;
-
-            if (total > 1) {
-                batchProgressBox.classList.remove('hidden');
-                batchProgressLabel.textContent = `Обработано 0 из ${total}`;
-                batchProgressPercent.textContent = '0%';
-                batchProgressBar.style.width = '0%';
-            } else {
-                batchProgressBox.classList.add('hidden');
-            }
 
             updateUI();
             closeFiles();
@@ -1623,14 +1636,6 @@ details#settings .grow{flex:1}
 
                     const ok = await processSingleFileItem(item);
                     if (ok) successCount++;
-
-                    completed++;
-                    if (total > 1) {
-                        const pct = Math.round((completed / total) * 100);
-                        batchProgressLabel.textContent = `Обработано ${completed} из ${total}`;
-                        batchProgressPercent.textContent = `${pct}%`;
-                        batchProgressBar.style.width = `${pct}%`;
-                    }
                 }
             }
 
@@ -1640,7 +1645,6 @@ details#settings .grow{flex:1}
             const wasCancelled = isCancelled();
             batchAbort = null;
             isProcessingBatch = false;
-            batchProgressBox.classList.add('hidden');
             updateUI();
 
             if (wasCancelled) {
