@@ -350,7 +350,7 @@ details#settings .grow{flex:1}
           </label>
           <label class="label" for="concurrency-select">Файлов одновременно
             <select id="concurrency-select" class="field">
-              <option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option>
+              <option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option>
             </select>
           </label>
         </div>
@@ -1567,7 +1567,7 @@ details#settings .grow{flex:1}
         }
 
         // =========================================================================
-        // ПАКЕТНЫЙ ЗАПУСК (ПАРАЛЛЕЛЬНАЯ ОЧЕРЕДЬ В 1–4 ПОТОКА)
+        // ПАКЕТНЫЙ ЗАПУСК (ПАРАЛЛЕЛЬНАЯ ОЧЕРЕДЬ В 1–5 ПОТОКОВ)
         // =========================================================================
         async function runBatchTranscription(onlyActive = false) {
             if (isProcessingBatch) return;
