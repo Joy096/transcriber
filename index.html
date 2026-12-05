@@ -55,6 +55,8 @@ h1,h2,p{margin:0}
 #close-files-btn{display:none;color:#fff}
 .drop{flex:none;min-height:128px;flex-direction:column;border:2px dashed #9fe3bf;border-radius:14px;background:var(--green-dark);color:#fff;font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center;gap:10px;padding:14px 12px}
 .drop svg{width:32px;height:32px}
+.side .drop.compact{min-height:60px;flex-direction:row;gap:10px;padding:8px 12px}
+.side .drop.compact svg{width:24px;height:24px}
 .drop:hover,.drop.drag{border-color:var(--sun);background:var(--green-deep)}
 .side-scroll{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:2px}
 .queue{display:flex;flex-direction:column;gap:8px}
@@ -990,6 +992,8 @@ details#settings .grow{flex:1}
 
         function renderQueueList() {
             queueCountEl.textContent = fileQueue.length;
+            // Пока список пуст, кнопка добавления крупная; с файлами уступает место списку
+            document.getElementById('drop-zone').classList.toggle('compact', fileQueue.length > 0);
             fileQueueSection.classList.toggle('hidden', fileQueue.length === 0);
             const focused = document.activeElement && fileQueueList.contains(document.activeElement) ? document.activeElement : null;
             const keep = focused ? [focused.closest('.item').dataset.id, focused.className] : null;
