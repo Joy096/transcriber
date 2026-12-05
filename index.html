@@ -994,7 +994,7 @@ details#settings .grow{flex:1}
             if (item.status === 'uploading') return ['busy', item.progress || 'Загрузка...'];
             if (item.status === 'processing') return ['busy', item.progress || (item.trying ? `Расшифровывается: ${item.trying}` : 'Расшифровывается...')];
             if (item.status === 'done' && item.notice) return ['warn', 'Прежний текст: повтор не удался'];
-            if (item.status === 'done') return item.warning ? ['warn', 'Неполная расшифровка'] : ['done', 'Готово'];
+            if (item.status === 'done') return item.warning ? ['warn', item.warning.startsWith('Таймкоды') ? 'Проверьте таймкоды' : 'Неполная расшифровка'] : ['done', 'Готово'];
             if (item.status === 'error') return ['error', item.keyError ? 'Не расшифрован: ключ не принят' : `Не расшифрован: ${item.errorMsg}`];
             return ['', `Ожидает, ${formatBytes(item.size)}`];
         }
@@ -1252,7 +1252,7 @@ details#settings .grow{flex:1}
         concurrencySelect.addEventListener('change', saveSettings);
 
         // Построение промпта для Gemini (простой и надёжный режим: только таймкоды)
-        function buildPrompt() {
+        function buildPrompt(duration) {
             const shouldTranslate = Boolean(targetLangSelect.value);
             const targetLang = targetLangSelect.value;
 
@@ -1260,6 +1260,10 @@ details#settings .grow{flex:1}
             if (shouldTranslate) {
                 translateInstruction = `\nПосле каждого абзаца с новой строки добавляй его точный перевод на ${targetLang} (начиная строку со значка ↳ ).`;
             }
+
+            const lengthRule = duration
+                ? `\n9. Длительность записи: ${clock(duration)}. Таймкод — это время от начала записи: он не может быть больше длительности, таймкоды идут по возрастанию.`
+                : '';
 
             return `Сделай точную дословную транскрипцию этой аудио/видеозаписи на языке оригинала с таймкодами.
 
@@ -1269,7 +1273,9 @@ details#settings .grow{flex:1}
 3. Объединяй подряд идущие предложения одной мысли или объявления в один связный абзац с общим начальным таймкодом (не дроби каждое предложение на отдельную строку).
 4. При смене темы, нового номера задания или нового собеседника в диалоге начинай новую строку с новым таймкодом.
 5. Расставь правильную пунктуацию, заглавные буквы и корректное написание имён и названий.${translateInstruction}
-6. Не пиши никаких вступительных или заключительных комментариев — выводи только готовую транскрипцию.`;
+6. Не пиши никаких вступительных или заключительных комментариев — выводи только готовую транскрипцию.
+7. Записывай всё, что звучит, от начала до конца и ничего не пропускай: объявления номеров и заданий (например «Nummer 1», «Aufgabe 8»), инструкции диктора, повторные чтения того же текста.
+8. Пиши слова на том языке, на котором они произнесены, и не заменяй услышанное словом другого языка (например, не вставляй английское слово в немецкую фразу вместо прозвучавшего немецкого).${lengthRule}`;
         }
 
         // Автоматическая нормализация транскрипции:
@@ -1539,9 +1545,59 @@ details#settings .grow{flex:1}
             return m ? parseTimeToSeconds(m[1]) : null;
         };
 
+        const mediaDuration = (item) => new Promise(resolve => {
+            const media = document.createElement(item.isVideo ? 'video' : 'audio');
+            const done = () => {
+                clearTimeout(timer);
+                resolve(Number.isFinite(media.duration) ? media.duration : 0);
+                media.onloadedmetadata = media.onerror = null;
+                media.removeAttribute('src');
+                media.load();
+            };
+            const timer = setTimeout(done, 8000);
+            media.preload = 'metadata';
+            media.onloadedmetadata = media.onerror = done;
+            media.src = item.objectUrl;
+        });
+
+        // Сколько таймкодов выходит за конец записи или прыгает назад
+        function countBadTimecodes(transcript, duration) {
+            let latest = 0;
+            let bad = 0;
+            for (const t of transcript.split('\n').map(lineSeconds)) {
+                if (t === null) continue;
+                if ((duration && t > duration + 10) || t < latest - 30) bad++;
+                else latest = Math.max(latest, t);
+            }
+            return bad;
+        }
+
+        // Если таймкоды не сходятся, один раз перезапрашиваем; если не помогло, помечаем файл
+        async function transcribeChecked(apiKey, mediaPart, duration, onProgress, onModel) {
+            let result = await transcribeMedia(apiKey, mediaPart, onProgress, onModel, duration);
+            let bad = countBadTimecodes(result.transcript, duration);
+            if (!bad) return result;
+            onProgress('Таймкоды не сошлись, запрашиваем заново');
+            try {
+                const again = await transcribeMedia(apiKey, mediaPart, onProgress, onModel, duration);
+                const stillBad = countBadTimecodes(again.transcript, duration);
+                if (again.transcript.trim() && (!stillBad || (stillBad < bad && again.transcript.length > result.transcript.length * 0.8))) {
+                    result = again;
+                    bad = stillBad;
+                }
+            } catch (e) {
+                throwIfCancelled(); // повтор не удался: остаётся первый ответ с пометкой
+            }
+            if (bad) {
+                const what = duration ? `не сходятся с длиной записи (${clock(duration)})` : 'идут не по порядку';
+                result.warning = [`Таймкоды ${what}. Проверьте текст или расшифруйте файл заново.`, result.warning].filter(Boolean).join(' ');
+            }
+            return result;
+        }
+
         // Полная расшифровка: если ответ упёрся в лимит длины, запрашиваем продолжение
-        async function transcribeMedia(apiKey, mediaPart, onProgress, onModel) {
-            const prompt = buildPrompt();
+        async function transcribeMedia(apiKey, mediaPart, onProgress, onModel, duration) {
+            const prompt = buildPrompt(duration);
             let result = await requestTranscript(apiKey, mediaPart, prompt, onModel);
             const used = [result.model];
             const finish = (warning) => ({ transcript: lines.join('\n'), warning, model: [...new Set(used)].join(' + ') });
@@ -1555,7 +1611,7 @@ details#settings .grow{flex:1}
                 let cut = lines.length - 1;
                 while (cut >= 0 && lineSeconds(lines[cut]) === null) cut--;
                 const resume = cut > 0 ? lineSeconds(lines[cut]) : null;
-                if (resume === null || resume <= lastResume || continuations >= MAX_CONTINUATIONS) {
+                if (resume === null || resume <= lastResume || continuations >= MAX_CONTINUATIONS || (duration && resume > duration)) {
                     return finish(incomplete);
                 }
                 lastResume = resume;
@@ -1626,7 +1682,7 @@ details#settings .grow{flex:1}
                 updateUI();
 
                 const onModel = (label) => { item.trying = label; updateUI(); };
-                const { transcript, warning, model } = await transcribeMedia(apiKey, mediaPart, onProgress, onModel);
+                const { transcript, warning, model } = await transcribeChecked(apiKey, mediaPart, await mediaDuration(item), onProgress, onModel);
                 if (!transcript.trim()) throw new Error('Нейросеть не вернула текст расшифровки.');
 
                 item.transcript = transcript;
