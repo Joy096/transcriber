@@ -93,10 +93,14 @@ details#settings .grow{flex:1}
 .label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700}
 .field{width:100%;min-width:0;min-height:44px;border-radius:12px;border:2px solid var(--line);background:#fff;color:var(--ink);padding:0 12px;font-weight:500}
 .row{display:flex;gap:8px;align-items:center}
-.key-pill{flex:none;display:flex;align-items:center;gap:8px;padding:4px 8px 4px 12px;border-radius:14px;background:var(--green-dark);font-weight:700;font-size:13px}
-.key-pill span{flex:1;min-width:0}
-.key-pill .icon-btn{color:#fff}
-.key-pill .icon-btn:hover{background:var(--green-deep)}
+.key-pill{flex:none;display:flex;align-items:center;gap:4px;padding:6px;border-radius:16px;background:var(--green-deep)}
+.key-badge{flex:none;width:40px;height:40px;margin-right:4px;border-radius:12px;background:var(--sun);color:#1f1a00;display:flex;align-items:center;justify-content:center}
+.key-text{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.key-text strong{font-size:13.5px;font-weight:800}
+.key-text small{font-size:11.5px;color:#a8ffcd}
+.key-pill .icon-btn{color:#fff;background:rgba(255,255,255,.12)}
+.key-pill .icon-btn:hover{background:rgba(255,255,255,.24)}
+.key-pill #remove-key-btn:hover{background:var(--red-soft);color:var(--red)}
 #side-key-slot:not(:has(>:not(.hidden))){display:none}
 .list-tools{flex:none;display:flex;gap:8px}
 .list-tools .btn{flex:1 1 0;min-width:0;padding:4px 8px;font-size:12.5px;line-height:1.25;white-space:normal;text-align:center}
@@ -303,8 +307,8 @@ details#settings .grow{flex:1}
     </div>
 
     <div id="api-key-saved-pill" class="key-pill hidden">
-      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
-      <span>Ключ подключён</span>
+      <span class="key-badge"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4.5"/><path d="M11.5 11.500L20 3M16 7l3 3M13.500 9.500l2.500 2.500"/></svg></span>
+      <span class="key-text"><strong>Ключ подключён</strong><small>в этом браузере</small></span>
       <button type="button" id="edit-key-btn" class="icon-btn" aria-label="Изменить ключ" title="Изменить ключ"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16v4zM13.5 6.5l4 4"/></svg></button>
       <button type="button" id="remove-key-btn" class="icon-btn" aria-label="Удалить ключ" title="Удалить ключ"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
     </div>
@@ -1916,6 +1920,8 @@ details#settings .grow{flex:1}
             showToast(`Общий TXT (${completed.length} файлов) скачан!`, 'success');
         });
 
+        // При открытии страницы показываем уже сохранённый ключ
+        applyKeyModeUI();
         updateUI();
 </script>
 </body>
