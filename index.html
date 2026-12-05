@@ -1,0 +1,1968 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#057a4a">
+<title>Транскрибатор — аудио и видео в текст с таймкодами</title>
+<link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!-- JSZip для пакетного скачивания -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{
+ --green:#057a4a;--green-dark:#045c38;--green-deep:#03472b;--mint:#e3f8ec;--mint-line:#bfe8d2;
+ --sun:#ffcf24;--sun-dark:#f2bd00;--sun-soft:#fff3bd;
+ --blue:#1552c9;--blue-soft:#e8f0ff;
+ --ink:#10251b;--muted:#47604f;--line:#cfe3d7;--white:#fff;
+ --red:#b3261e;--red-soft:#ffeceb;--warn-bg:#fff1cc;--warn-ink:#5c3d00;--warn-line:#e9b949
+}
+*{box-sizing:border-box}
+.hidden{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--white);color:var(--ink);font-family:Commissioner,system-ui,sans-serif;font-size:14px;caret-color:var(--green);accent-color:var(--green)}
+::selection{background:var(--sun);color:var(--ink)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:not-allowed}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.side :focus-visible,.player :focus-visible{outline-color:var(--sun)}
+a{color:var(--blue);text-underline-offset:3px}
+svg{flex:none}
+h1,h2,p{margin:0}
+.app{display:grid;grid-template-columns:320px minmax(0,1fr);height:100vh;height:100dvh;overflow:hidden}
+
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:2px solid var(--line);background:var(--white);color:var(--ink);font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:var(--green)}
+.btn:disabled{background:#eef4f0;color:#566a5e;border-color:#dbe8e0}
+.btn-sun{min-height:52px;border:0;border-radius:14px;background:var(--sun);color:#1f1a00;font-weight:800;font-size:16px}
+.btn-sun:hover:not(:disabled){background:var(--sun-dark)}
+.btn-sun:disabled{background:#d8e9df;color:#3f5547}
+.btn-green{border-color:var(--green);background:var(--green);color:#fff}
+.btn-green:hover:not(:disabled){background:var(--green-dark);border-color:var(--green-dark)}
+.btn-red{color:var(--red);border-color:#f0b4af}
+.btn-red:hover:not(:disabled){border-color:var(--red)}
+.icon-btn{flex:none;width:44px;height:44px;padding:0;border:0;border-radius:12px;background:none;display:inline-flex;align-items:center;justify-content:center}
+
+.side{background:var(--green);color:#fff;padding:18px 14px 14px;display:flex;flex-direction:column;gap:12px;min-height:0;overflow:hidden}
+.brand{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:800;padding:0 4px}
+.logo{width:40px;height:40px;border-radius:12px;background:var(--sun);color:#1f1a00;display:flex;align-items:center;justify-content:center}
+.brand span:nth-child(2){flex:1}
+#close-files-btn{display:none;color:#fff}
+.drop{flex:none;min-height:52px;border:2px dashed #9fe3bf;border-radius:14px;background:var(--green-dark);color:#fff;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 12px}
+.drop:hover,.drop.drag{border-color:var(--sun);background:var(--green-deep)}
+.side-scroll{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:2px}
+.queue{display:flex;flex-direction:column;gap:8px}
+.item{flex:none;border-radius:14px;background:var(--green-dark);color:#fff}
+.item.active{background:#fff;color:var(--ink)}
+.item-row{display:flex;align-items:center}
+.item-main{flex:1;min-width:0;min-height:56px;border:0;background:none;color:inherit;text-align:left;padding:10px 4px 10px 14px;display:flex;flex-direction:column;justify-content:center;gap:5px}
+.item-name{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.item-meta{font-size:12.5px;color:#c9f2dc;display:block;line-height:1.4;overflow-wrap:anywhere}
+.item-meta.done{color:#a8ffcd;font-weight:700}
+.item-meta.warn{color:#ffe27a;font-weight:700}
+.item-meta.error{color:#ffd5d1;font-weight:700}
+.item-meta.busy{color:var(--sun);font-weight:700}
+.item.active .item-meta{color:var(--muted)}
+.item.active .item-meta.done{color:var(--green)}
+.item.active .item-meta.warn{color:#7a5200}
+.item.active .item-meta.error{color:var(--red)}
+.item.active .item-meta.busy{color:var(--blue)}
+.item-fix{padding:0 10px 10px;display:flex}
+.item-fix .btn{flex:1;color:var(--red);border-color:#f0b4af}
+.remove{color:inherit}
+.remove:hover{background:rgba(0,0,0,.14)}
+.item .bar{background:rgba(120,160,138,.4)}
+.bar{height:8px;border-radius:8px;background:var(--mint-line);overflow:hidden;display:block}
+.bar>*{display:block;height:100%;background:var(--sun);border-radius:8px;transition:width .3s}
+.item.active .bar>*{background:var(--green)}
+
+.controls{flex:none;display:flex;flex-direction:column;gap:10px;border-top:1px solid rgba(255,255,255,.25);padding-top:10px}
+details#settings{border-radius:14px;background:var(--green-dark)}
+details#settings summary{min-height:44px;display:flex;align-items:center;gap:10px;padding:0 12px;cursor:pointer;font-weight:600;list-style:none;border-radius:14px}
+details#settings summary::-webkit-details-marker{display:none}
+details#settings summary .chev{transition:transform .2s}
+details#settings[open] summary .chev{transform:rotate(180deg)}
+#settings-summary{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.settings-body{max-height:44vh;overflow-y:auto;padding:4px 12px 12px;display:flex;flex-direction:column;gap:10px}
+.label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700}
+.field{width:100%;min-width:0;min-height:44px;border-radius:12px;border:2px solid var(--line);background:#fff;color:var(--ink);padding:0 12px;font-weight:500}
+.row{display:flex;gap:8px;align-items:center}
+.saved{flex-wrap:wrap;font-weight:600;font-size:13px}
+.saved>span:first-child{flex:1 0 100%}
+.saved code{font-size:12px}
+.saved .btn{flex:1}
+.key-box{display:flex;flex-direction:column;gap:8px}
+.key-box .row .field{flex:1}
+.key-box small{font-size:12.5px;line-height:1.5}
+.side .key-box{padding:12px;border-radius:14px;background:#fff;color:var(--ink)}
+.progress-head{display:flex;justify-content:space-between;font-weight:700;font-size:13px}
+#run-hint{font-size:12.5px;color:#d5f7e4;text-align:center;line-height:1.4}
+#run-hint:empty{display:none}
+.btn-ghost{background:transparent;color:#fff;border-color:#6fcf9d}
+.btn-ghost:hover:not(:disabled){border-color:#fff}
+.btn-ghost:disabled{background:transparent;color:#a9d9c0;border-color:#3d9a6d}
+#cancel-btn{min-height:52px;border:0;background:#fff;color:var(--red);font-weight:800;font-size:15px}
+
+.main{display:flex;flex-direction:column;min-width:0;min-height:0;background:#fff}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:16px 22px 12px}
+#files-btn{display:none}
+.title{flex:1 1 220px;min-width:0}
+.title h1{font-size:23px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#file-meta{font-size:13px;color:var(--muted)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.switch .track{width:38px;height:22px;border-radius:11px;background:#7b9486;padding:3px;display:flex}
+.switch .knob{width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s}
+.switch[aria-checked="true"] .track{background:var(--blue)}
+.switch[aria-checked="true"] .knob{transform:translateX(16px)}
+.seg{display:inline-flex;padding:3px;border-radius:13px;background:var(--mint)}
+.seg button{border:0;background:none;min-height:42px;padding:0 14px;border-radius:10px;font-weight:700;color:var(--muted)}
+.seg button.active{background:var(--green);color:#fff}
+.menu-wrap{position:relative}
+.menu{position:absolute;right:0;top:calc(100% + 6px);width:290px;max-width:calc(100vw - 24px);max-height:70vh;overflow-y:auto;background:#fff;border:2px solid var(--green);border-radius:14px;padding:6px;display:flex;flex-direction:column;z-index:30;box-shadow:0 12px 28px rgba(0,0,0,.18)}
+.menu h2{font-size:13px;color:var(--muted);padding:8px 12px 4px}
+.menu button{min-height:44px;border:0;border-radius:10px;background:none;text-align:left;padding:0 12px;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.menu button:hover:not(:disabled){background:var(--sun-soft)}
+.menu button:disabled{color:#7c8f83}
+.menu small{color:var(--muted);font-size:12.5px}
+#batch-export-bar{display:flex;flex-direction:column;border-top:1px solid var(--line);margin-top:6px;padding-top:4px}
+
+.panel{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.state{margin:auto;max-width:460px;text-align:center;padding:28px 18px;display:flex;flex-direction:column;align-items:center;gap:12px;overflow-y:auto}
+.state h2{font-size:20px;overflow-wrap:anywhere}
+.state p{color:var(--muted);line-height:1.6;overflow-wrap:anywhere}
+.state.err p{color:var(--red)}
+.state .bar{width:260px;max-width:100%}
+.state .bar>*{background:var(--green)}
+.state .actions{justify-content:center}
+.spinner{flex:none;width:52px;height:52px;border-radius:50%;border:6px solid var(--mint);border-top-color:var(--green);border-right-color:var(--sun);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.start{flex:1;overflow-y:auto;padding:12px 22px 28px}
+.start-inner{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.start h2{font-size:28px;line-height:1.2;margin:8px 0 6px}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.step{display:flex;gap:14px;padding:18px;border-radius:18px;background:var(--mint)}
+.step:nth-child(2){background:var(--blue-soft)}
+.step:nth-child(3){background:var(--sun-soft)}
+.num{flex:none;width:38px;height:38px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px}
+.step:nth-child(2) .num{background:var(--blue)}
+.step:nth-child(3) .num{background:var(--sun);color:#1f1a00}
+.step-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;line-height:1.5}
+.step h3{margin:0;font-size:18px;line-height:38px}
+.step .btn{align-self:flex-start;white-space:normal}
+.step .key-box .row .btn{align-self:auto}
+
+.note{margin:0 22px 8px;padding:10px 14px;border-radius:14px;background:var(--warn-bg);border:2px solid var(--warn-line);color:var(--warn-ink);font-size:13.5px;line-height:1.5;display:flex;flex-wrap:wrap;align-items:center;gap:10px;max-height:34vh;overflow-y:auto}
+#warning-text{flex:1 1 240px;overflow-wrap:anywhere}
+
+.cols-head,.para{display:grid;grid-template-columns:76px minmax(0,1fr) minmax(0,1fr);column-gap:20px}
+.cols-head{padding:9px 22px;background:var(--mint);border-bottom:3px solid var(--green);font-weight:800;font-size:13px;color:var(--green-deep)}
+.cols-head span:last-child{color:var(--blue)}
+#interactive-output{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.para{padding:12px 22px;border-bottom:1px solid var(--line);align-items:start}
+.para.active{background:var(--sun-soft)}
+.stamp{grid-column:1;justify-self:start;min-width:66px;min-height:44px;border:2px solid var(--mint-line);border-radius:12px;background:var(--mint);color:var(--green-deep);font-weight:800;font-variant-numeric:tabular-nums;padding:0 10px}
+.stamp:hover{border-color:var(--green)}
+.para.active .stamp{background:var(--green);border-color:var(--green);color:#fff}
+.col-orig,.col-trans{min-width:0;padding-top:8px;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:4px}
+.col-orig{grid-column:2}
+.col-trans{grid-column:3;color:var(--blue)}
+.orig{font-size:17px;line-height:1.55}
+.trans{font-size:16px;line-height:1.55}
+.reveal{display:none;align-self:flex-start;min-height:44px;margin-top:-8px;padding:0 14px;border-radius:12px;border:2px dashed #8fb0ee;background:#fff;color:var(--blue);font-weight:700}
+#empty-settings-btn{display:none}
+#view-box.hide-trans .para:not(.revealed) .trans{display:none}
+#view-box.hide-trans .para:not(.revealed) .reveal{display:inline-flex;align-items:center}
+#view-box{flex:1;min-height:0;display:flex;flex-direction:column}
+#view-box.single .cols-head,#view-box.single .col-trans{display:none}
+#view-box.single .para{grid-template-columns:76px minmax(0,1fr)}
+#raw-output{flex:1;min-height:0;margin:0 22px 14px;border:2px solid var(--line);border-radius:14px;padding:16px;line-height:1.65;font-size:15px;resize:none}
+#raw-output:focus{border-color:var(--green)}
+
+.player{flex:none;background:var(--green);color:#fff;padding:10px 22px;display:flex;flex-direction:column;gap:6px}
+.player video{width:100%;max-height:30vh;border-radius:12px;background:#000}
+.player-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.pbtn{flex:none;min-width:56px;min-height:44px;padding:0 12px;border-radius:12px;border:2px solid #7fd6a9;background:none;color:#fff;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.pbtn:hover{border-color:#fff}
+.pbtn[aria-pressed="true"]{background:var(--sun);border-color:var(--sun);color:#1f1a00}
+.play{width:56px;height:56px;border-radius:50%;border:0;background:var(--sun);display:flex;align-items:center;justify-content:center;flex:none}
+.play:hover{background:var(--sun-dark)}
+.track-line{position:relative;flex:1 1 200px;min-width:0;height:44px}
+.track-line .rail,.track-line .fill{position:absolute;left:0;top:18px;height:8px;border-radius:8px}
+.track-line .rail{right:0;background:var(--green-deep)}
+.track-line .fill{width:0;background:var(--sun)}
+.track-line .mark{position:absolute;top:13px;width:2px;height:18px;margin-left:-1px;background:#bdf0d6}
+.track-line .thumb{position:absolute;left:0;top:13px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:#fff;border:4px solid var(--sun)}
+.track-line input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.track-line:focus-within{outline:3px solid var(--sun);border-radius:8px}
+.time{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px}
+.keys{font-size:12.5px;text-align:center;color:#d5f7e4}
+
+#toast-container{position:fixed;right:16px;bottom:16px;left:16px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;z-index:60;pointer-events:none}
+.toast{max-width:460px;padding:12px 16px;border-radius:14px;background:var(--ink);color:#fff;font-weight:600;line-height:1.45;opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s;overflow-wrap:anywhere}
+.toast.show{opacity:1;transform:none}
+.toast-success{background:var(--green-deep)}
+.toast-error{background:var(--red)}
+.toast.has-action.show{pointer-events:auto}
+.toast.has-action{display:flex;align-items:center;gap:14px;padding:6px 6px 6px 16px}
+.toast.has-action button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:10px;background:var(--sun);color:#1f1a00;font-weight:800}
+
+@media (hover:none),(max-width:860px){.keys{display:none}}
+@media (max-width:860px){
+ .app{display:flex;flex-direction:column}
+ .side{display:none;position:fixed;inset:0;z-index:40;padding:12px 12px 14px}
+ body.files-open .side{display:flex}
+ #close-files-btn{display:inline-flex}
+ .main{flex:1}
+ .head{padding:10px 12px;gap:8px;background:var(--mint)}
+ #files-btn{display:inline-flex;padding:0 12px}
+ .title{flex:1 1 0}
+ .head::after{content:'';order:2;flex-basis:100%;margin-top:-8px}
+ #empty-settings-btn{display:inline-flex}
+ .title h1{font-size:17px}
+ .actions{display:contents}
+ .menu-wrap{order:2}
+ #download-label{display:none}
+ #download-btn{padding:0 12px}
+ .switch{order:3;flex:1 1 0;padding:0 8px;gap:6px}
+ .seg{order:4}
+ .seg button{padding:0 8px}
+ .cols-head{display:none}
+ .para,#view-box.single .para{grid-template-columns:68px minmax(0,1fr);column-gap:12px;padding:10px 12px}
+ .stamp{grid-row:1/span 2;min-width:64px;padding:0 6px}
+ .col-orig{grid-column:2;padding-top:3px}
+ .col-trans{grid-column:2;padding-top:4px}
+ .reveal{margin-top:0}
+ .orig{font-size:16px}
+ .trans{font-size:15px}
+ .note{margin:8px 12px}
+ .start{padding:8px 12px 24px}
+ .start h2{font-size:23px}
+ .step{padding:14px;gap:10px}
+ .num{width:32px;height:32px;font-size:14px}
+ .step h3{line-height:32px;font-size:16px}
+ #raw-output{margin:8px 12px 10px}
+ .player{padding:6px 12px 12px;gap:4px}
+ .player video{max-height:24vh}
+ .player-row{gap:8px;justify-content:space-between}
+ .track-line{order:-1;flex:1 0 100%}
+ .time{order:-1;flex:1 0 100%;order:5;text-align:center}
+ .pbtn{min-width:50px;padding:0 9px}
+ #repeat-label{display:none}
+}
+@media (min-width:600px) and (max-width:860px){
+ .head{flex-wrap:nowrap}
+ .head::after{display:none}
+ .switch{order:2;flex:none}
+ .seg{order:3;flex:none}
+ .menu-wrap{order:4}
+ .track-line{order:0;flex:1 1 100px}
+ .time{order:0;flex:none}
+ .player video{max-height:20vh}
+}
+@media (min-width:600px) and (max-width:860px) and (max-height:500px){
+ body.files-open .side{display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto auto auto minmax(0,1fr);gap:8px 14px}
+ .side .brand{grid-column:1/-1;grid-row:1}
+ #side-key-slot{grid-column:1;grid-row:2}
+ .side .drop{grid-column:1;grid-row:3}
+ .side-scroll{grid-column:1;grid-row:4}
+ .side .controls{grid-column:2;grid-row:2/5;border:0;padding:0;overflow-y:auto}
+ .settings-body{max-height:none}
+ .menu{max-height:calc(100dvh - 76px)}
+ .player{padding-top:8px;padding-bottom:8px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}.spinner{animation-duration:3s}}
+</style>
+</head>
+<body>
+<div id="toast-container" role="status" aria-live="polite"></div>
+
+<div class="app">
+  <aside class="side" id="side" aria-label="Файлы и настройки">
+    <div class="brand">
+      <span class="logo"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 11v2M7 7v10M11 3v18M15 8v8M19 6v12"/></svg></span>
+      <span>Транскрибатор</span>
+      <button type="button" id="close-files-btn" class="icon-btn" aria-label="Закрыть список файлов"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+
+    <div id="side-key-slot"></div>
+
+    <input type="file" id="file-input" class="hidden" multiple accept=".mp3,.wav,.m4a,.ogg,.mp4,.webm,audio/*,video/*">
+    <button type="button" id="drop-zone" class="drop">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+      Добавить аудио или видео
+    </button>
+
+    <div class="side-scroll">
+      <div id="file-queue-section" class="queue hidden">
+        <div id="file-queue-list" class="queue"></div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <details id="settings">
+        <summary>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+          <span id="settings-summary">Настройки</span>
+          <svg class="chev" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+        </summary>
+        <div class="settings-body">
+          <label class="label" for="target-lang">Перевод
+            <select id="target-lang" class="field">
+              <option value="">Без перевода</option>
+              <option value="Ukrainian">Українська</option>
+              <option value="German">Deutsch</option>
+              <option value="English">English</option>
+              <option value="Russian">Русский</option>
+            </select>
+          </label>
+          <label class="label" for="concurrency-select">Файлов одновременно
+            <select id="concurrency-select" class="field">
+              <option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option>
+            </select>
+          </label>
+          <div id="api-key-saved-pill" class="row saved hidden">
+            <span>Ключ подключён <code id="api-key-masked"></code></span>
+            <button type="button" id="edit-key-btn" class="btn">Изменить</button>
+            <button type="button" id="remove-key-btn" class="btn btn-red">Удалить</button>
+          </div>
+          <button type="button" id="clear-all-btn" class="btn btn-ghost">Очистить список</button>
+          <button type="button" id="clear-cache-btn" class="btn btn-ghost">Забыть сохранённые тексты</button>
+        </div>
+      </details>
+      <div id="batch-progress-box" class="label hidden">
+        <div class="progress-head"><span id="batch-progress-label"></span><span id="batch-progress-percent"></span></div>
+        <div class="bar"><div id="batch-progress-bar" style="width:0"></div></div>
+      </div>
+      <button type="button" id="transcribe-btn" class="btn btn-sun" disabled><span id="transcribe-btn-text">Расшифровать</span></button>
+      <button type="button" id="cancel-btn" class="btn hidden">Отменить расшифровку</button>
+      <button type="button" id="transcribe-single-btn" class="btn btn-ghost hidden">Только выбранный файл</button>
+      <p id="run-hint"></p>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="head">
+      <button type="button" id="files-btn" class="btn" aria-label="Список файлов"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.1M4 12h.1M4 18h.1"/></svg><span id="queue-count">0</span></button>
+      <div class="title"><h1 id="file-title">Расшифровка</h1><div id="file-meta"></div></div>
+      <div class="actions">
+        <button type="button" id="translation-switch" class="btn switch hidden" role="switch" aria-checked="true"><span class="track" aria-hidden="true"><span class="knob"></span></span><span id="translation-label">Перевод виден</span></button>
+        <div id="view-seg" class="seg hidden">
+          <button type="button" id="view-interactive-btn" class="active" aria-pressed="true">Читать</button>
+          <button type="button" id="view-raw-btn" aria-pressed="false">Редактор</button>
+        </div>
+        <div class="menu-wrap">
+          <button type="button" id="download-btn" class="btn btn-green hidden" aria-haspopup="true" aria-expanded="false" aria-label="Скачать"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span id="download-label">Скачать</span></button>
+          <div id="download-menu" class="menu hidden">
+            <h2>Этот файл</h2>
+            <button type="button" id="copy-btn">Скопировать текст</button>
+            <button type="button" id="download-txt-btn">Текст <small>.txt</small></button>
+            <button type="button" id="download-srt-btn">Субтитры <small>.srt</small></button>
+            <div id="batch-export-bar" class="hidden">
+              <h2>Все готовые: <span id="completed-count">0</span></h2>
+              <button type="button" id="download-zip-btn">Архив <small>.zip</small></button>
+              <button type="button" id="download-merged-btn">Одним текстом <small>.txt</small></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <section class="panel">
+      <div id="start-state" class="start">
+        <div class="start-inner">
+          <h2>Получите текст из записи</h2>
+          <ol class="steps">
+            <li class="step"><span class="num">1</span><div class="step-body"><h3>Подключите ключ</h3>
+              <div id="start-key-slot">
+                <div id="api-key-editor" class="key-box">
+                  <label for="api-key-input">Ключ Gemini из Google AI Studio</label>
+                  <div class="row">
+                    <input type="password" id="api-key-input" class="field" autocomplete="off" spellcheck="false" placeholder="Вставьте ключ">
+                    <button type="button" id="save-key-btn" class="btn btn-green">Сохранить</button>
+                  </div>
+                  <small id="key-hint">Хранится только в этом браузере. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Где взять ключ</a></small>
+                </div>
+              </div>
+              <p id="start-key-done" class="hidden">Ключ подключён. Изменить его можно в настройках.</p>
+            </div></li>
+            <li class="step"><span class="num">2</span><div class="step-body"><h3>Добавьте запись</h3>
+              <button type="button" id="start-add-btn" class="btn">Выбрать аудио или видео</button>
+              <p>До 2 ГБ, можно несколько файлов. Запись с YouTube сначала сохраните на устройство: ссылки приложение не принимает.</p>
+            </div></li>
+            <li class="step"><span class="num">3</span><div class="step-body"><h3>Расшифруйте</h3>
+              <p>Появится жёлтая кнопка «Расшифровать». Перевод выбирается в настройках.</p>
+            </div></li>
+          </ol>
+        </div>
+      </div>
+      <div id="empty-state" class="state hidden">
+        <h2 id="empty-title"></h2>
+        <p id="empty-subtitle"></p>
+        <div class="actions">
+          <button type="button" id="run-active-btn" class="btn btn-sun">Расшифровать этот файл</button>
+          <button type="button" id="run-all-btn" class="btn hidden"></button>
+          <button type="button" id="empty-settings-btn" class="btn">Выбрать перевод</button>
+        </div>
+      </div>
+      <div id="error-state" class="state err hidden">
+        <h2>Не получилось расшифровать файл</h2>
+        <p id="error-message"></p>
+        <div class="actions">
+          <button type="button" id="error-key-btn" class="btn btn-green hidden">Сменить ключ</button>
+          <button type="button" id="retry-active-btn" class="btn">Повторить</button>
+        </div>
+      </div>
+      <div id="loading-state" class="state hidden">
+        <div class="spinner"></div>
+        <h2 id="loading-title"></h2>
+        <p id="loading-subtitle"></p>
+        <div class="bar"><div id="loading-bar" style="width:30%"></div></div>
+        <button type="button" id="cancel-loading-btn" class="btn btn-red">Отменить</button>
+      </div>
+      <div id="warning-box" class="note hidden" role="alert"><span id="warning-text"></span><button type="button" id="warning-key-btn" class="btn hidden">Сменить ключ</button></div>
+      <div id="view-box" class="hidden">
+        <div class="cols-head" aria-hidden="true"><span>Время</span><span>Оригинал</span><span>Перевод</span></div>
+        <div id="interactive-output"></div>
+      </div>
+      <textarea id="raw-output" class="hidden" aria-label="Текст расшифровки" placeholder="Текст расшифровки..."></textarea>
+    </section>
+
+    <div id="player-container" class="player hidden">
+      <video id="video-player" class="hidden" playsinline></video>
+      <audio id="audio-player" class="hidden"></audio>
+      <div class="player-row">
+        <button type="button" id="back-btn" class="pbtn" aria-label="Назад на 5 секунд"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 7l-4 5 4 5M7 12h11"/></svg>5 с</button>
+        <button type="button" id="play-btn" class="play" aria-label="Воспроизвести"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="#1f1a00"><path id="play-icon" d="M7 4l13 8-13 8z"/></svg></button>
+        <button type="button" id="fwd-btn" class="pbtn" aria-label="Вперёд на 5 секунд">5 с<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 7l4 5-4 5M17 12H6"/></svg></button>
+        <div class="track-line" id="track-line"><span class="rail"></span><span class="fill" id="track-fill"></span><span id="track-marks"></span><span class="thumb" id="track-thumb"></span><input type="range" id="seek-bar" min="0" max="1000" value="0" aria-label="Позиция в записи"></div>
+        <span class="time" id="time-label">00:00 / 00:00</span>
+        <button type="button" id="speed-btn" class="pbtn" aria-label="Скорость воспроизведения">1×</button>
+        <button type="button" id="repeat-btn" class="pbtn" aria-pressed="false" aria-label="Повторять фразу"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11V9a3 3 0 013-3h12M16 3l3 3-3 3M20 13v2a3 3 0 01-3 3H5M8 21l-3-3 3-3"/></svg><span id="repeat-label">Повторять фразу</span></button>
+      </div>
+      <div class="keys">Пробел - пауза. Стрелки влево и вправо - на 5 секунд.</div>
+    </div>
+  </main>
+</div>
+
+<script>
+
+
+        // Переменные состояния очереди
+        // Элемент: { id, file, name, size, objectUrl, isVideo, status: 'pending'|'uploading'|'processing'|'done'|'error', transcript: '', progress: '', warning: '', edited: false, errorMsg: '' }
+        let fileQueue = [];
+        let activeFileId = null;
+        let isProcessingBatch = false;
+        let isRawView = false;
+
+        // Элементы DOM
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const fileQueueSection = document.getElementById('file-queue-section');
+        const queueCountEl = document.getElementById('queue-count');
+        const fileQueueList = document.getElementById('file-queue-list');
+        const clearAllBtn = document.getElementById('clear-all-btn');
+        const clearCacheBtn = document.getElementById('clear-cache-btn');
+        const viewBox = document.getElementById('view-box');
+
+        const playerContainer = document.getElementById('player-container');
+        const fileTitle = document.getElementById('file-title');
+        const audioPlayer = document.getElementById('audio-player');
+        const videoPlayer = document.getElementById('video-player');
+
+        const concurrencySelect = document.getElementById('concurrency-select');
+
+        const apiKeyInput = document.getElementById('api-key-input');
+        const apiKeyEditor = document.getElementById('api-key-editor');
+        const saveKeyBtn = document.getElementById('save-key-btn');
+        const apiKeySavedPill = document.getElementById('api-key-saved-pill');
+        const apiKeyMasked = document.getElementById('api-key-masked');
+        const editKeyBtn = document.getElementById('edit-key-btn');
+        const removeKeyBtn = document.getElementById('remove-key-btn');
+
+        const STORAGE_KEY = 'ai_transcriber_gemini_api_key';
+        let savedApiKey = (localStorage.getItem(STORAGE_KEY) || '').trim();
+
+        function maskApiKey(key) {
+            if (key.length <= 10) return '••••••';
+            return `${key.slice(0, 4)}…${key.slice(-4)}`;
+        }
+
+        let editingKey = false;
+
+        function applyKeyModeUI() {
+            const hasKey = savedApiKey.length > 10;
+            apiKeyEditor.classList.toggle('hidden', hasKey && !editingKey);
+            apiKeySavedPill.classList.toggle('hidden', !hasKey);
+            document.getElementById('start-key-done').classList.toggle('hidden', !hasKey || editingKey);
+            if (hasKey) apiKeyMasked.textContent = maskApiKey(savedApiKey);
+            if (!editingKey) apiKeyInput.value = '';
+        }
+
+        // Одно поле ключа: на первом экране, пока файлов нет, иначе в боковой панели
+        function placeKeyEditor() {
+            const slot = document.getElementById(fileQueue.length ? 'side-key-slot' : 'start-key-slot');
+            if (apiKeyEditor.parentElement !== slot) slot.appendChild(apiKeyEditor);
+        }
+
+        function openKeyEditor() {
+            editingKey = true;
+            applyKeyModeUI();
+            if (fileQueue.length) openFiles();
+            apiKeyInput.value = savedApiKey;
+            apiKeyInput.focus();
+            apiKeyInput.select();
+        }
+
+        function commitApiKey() {
+            const val = apiKeyInput.value.trim();
+            if (!val) {
+                editingKey = false;
+                applyKeyModeUI();
+                return;
+            }
+            if (val.length <= 10) {
+                showToast('Ключ слишком короткий. Вставьте полный Gemini API Key.', 'error');
+                return;
+            }
+            savedApiKey = val;
+            editingKey = false;
+            localStorage.setItem(STORAGE_KEY, savedApiKey);
+            applyKeyModeUI();
+            updateUI();
+            showToast('Ключ сохранён в этом браузере', 'success');
+        }
+
+        saveKeyBtn.addEventListener('click', commitApiKey);
+        apiKeyInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                commitApiKey();
+            }
+        });
+
+        editKeyBtn.addEventListener('click', openKeyEditor);
+
+        removeKeyBtn.addEventListener('click', () => {
+            const old = savedApiKey;
+            savedApiKey = '';
+            editingKey = false;
+            localStorage.removeItem(STORAGE_KEY);
+            applyKeyModeUI();
+            updateUI();
+            showUndo('Ключ удалён из этого браузера', () => {
+                savedApiKey = old;
+                localStorage.setItem(STORAGE_KEY, old);
+                applyKeyModeUI();
+                updateUI();
+            });
+        });
+
+        const targetLangSelect = document.getElementById('target-lang');
+
+        const batchProgressBox = document.getElementById('batch-progress-box');
+        const batchProgressLabel = document.getElementById('batch-progress-label');
+        const batchProgressPercent = document.getElementById('batch-progress-percent');
+        const batchProgressBar = document.getElementById('batch-progress-bar');
+
+        const transcribeBtn = document.getElementById('transcribe-btn');
+        const transcribeBtnText = document.getElementById('transcribe-btn-text');
+        const transcribeSingleBtn = document.getElementById('transcribe-single-btn');
+
+        const viewInteractiveBtn = document.getElementById('view-interactive-btn');
+        const viewRawBtn = document.getElementById('view-raw-btn');
+        const copyBtn = document.getElementById('copy-btn');
+        const downloadTxtBtn = document.getElementById('download-txt-btn');
+        const downloadSrtBtn = document.getElementById('download-srt-btn');
+
+        const batchExportBar = document.getElementById('batch-export-bar');
+        const completedCountEl = document.getElementById('completed-count');
+        const downloadZipBtn = document.getElementById('download-zip-btn');
+        const downloadMergedBtn = document.getElementById('download-merged-btn');
+
+        const emptyState = document.getElementById('empty-state');
+        const emptyTitle = document.getElementById('empty-title');
+        const emptySubtitle = document.getElementById('empty-subtitle');
+        const errorState = document.getElementById('error-state');
+        const errorMessageEl = document.getElementById('error-message');
+        const retryActiveBtn = document.getElementById('retry-active-btn');
+        const loadingState = document.getElementById('loading-state');
+        const loadingTitle = document.getElementById('loading-title');
+        const loadingSubtitle = document.getElementById('loading-subtitle');
+        const loadingBar = document.getElementById('loading-bar');
+        const interactiveOutput = document.getElementById('interactive-output');
+        const rawOutput = document.getElementById('raw-output');
+        const warningBox = document.getElementById('warning-box');
+
+        // Всплывающие уведомления; действие «Вернуть» заменяет окна подтверждения
+        function showToast(message, type = 'info', action = null) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            let closed = false;
+            const close = (used) => {
+                if (closed) return;
+                closed = true;
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 250);
+                if (action && !used && action.expire) action.expire();
+            };
+            toast.close = close;
+            if (action) {
+                toast.classList.add('has-action');
+                const text = document.createElement('span');
+                text.textContent = message;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = action.label;
+                btn.addEventListener('click', () => { if (closed) return; action.run(); close(true); });
+                toast.append(text, btn);
+            } else {
+                toast.textContent = message;
+            }
+            container.appendChild(toast);
+            // Держим не больше двух, при этом «Вернуть» не выталкивается обычными сообщениями
+            const plain = () => Array.from(container.children).filter(t => !t.classList.contains('has-action'));
+            while (plain().length > 1) plain()[0].remove();
+            while (container.children.length > 3) { const oldest = container.firstElementChild; oldest.close(false); oldest.remove(); }
+            placeToasts();
+            requestAnimationFrame(() => toast.classList.add('show'));
+            setTimeout(() => close(false), action ? 9000 : 3500);
+        }
+
+        const showUndo = (message, run, expire) => showToast(message, 'info', { label: 'Вернуть', run, expire });
+
+        // Уведомления стоят над плеером (или над кнопками списка файлов) и ничего не закрывают
+        function placeToasts() {
+            const phoneList = document.body.classList.contains('files-open') && isPhone();
+            const anchor = document.querySelector(phoneList ? '.controls' : '#player-container');
+            const rect = anchor.classList.contains('hidden') ? null : anchor.getBoundingClientRect();
+            const bottom = rect && rect.height && rect.top > window.innerHeight / 2 ? window.innerHeight - rect.top + 10 : 16;
+            document.getElementById('toast-container').style.bottom = `${bottom}px`;
+        }
+        window.addEventListener('resize', placeToasts);
+
+        // Список файлов на телефоне открывается поверх текста
+        const isPhone = () => window.matchMedia('(max-width: 860px)').matches;
+
+        function openFiles() {
+            if (!isPhone()) return;
+            document.body.classList.add('files-open');
+            document.getElementById('close-files-btn').focus();
+            placeToasts();
+        }
+
+        function closeFiles() {
+            if (!document.body.classList.contains('files-open')) return;
+            document.body.classList.remove('files-open');
+            document.getElementById('files-btn').focus({ preventScroll: true });
+            placeToasts();
+        }
+
+        document.getElementById('files-btn').addEventListener('click', openFiles);
+        document.getElementById('close-files-btn').addEventListener('click', closeFiles);
+
+        // Форматирование размера файла
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 Б';
+            const k = 1024;
+            const sizes = ['Б', 'КБ', 'МБ', 'ГБ'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // Определение корректного MIME-типа
+        function getValidMimeType(file) {
+            const aliases = { 'audio/x-m4a': 'audio/m4a', 'audio/x-wav': 'audio/wav', 'audio/wave': 'audio/wav', 'audio/x-aac': 'audio/aac' };
+            if (file.type) return aliases[file.type] || file.type;
+            const ext = file.name.split('.').pop().toLowerCase();
+            const mimeMap = { mp3: 'audio/mp3', wav: 'audio/wav', m4a: 'audio/m4a', ogg: 'audio/ogg', mp4: 'video/mp4', webm: 'video/webm' };
+            return mimeMap[ext] || 'audio/mp3';
+        }
+
+        // =========================================================================
+        // УПРАВЛЕНИЕ ОЧЕРЕДЬЮ НЕСКОЛЬКИХ ФАЙЛОВ И КЭШЕМ РЕЗУЛЬТАТОВ
+        // =========================================================================
+        const TRANSCRIPT_CACHE_KEY = 'ai_transcriber_results_cache_v4_timestamps';
+
+        // Очищаем устаревшие версии кэша
+        try {
+            localStorage.removeItem('ai_transcriber_results_cache_v1');
+            localStorage.removeItem('ai_transcriber_results_cache_v2_speakers');
+            localStorage.removeItem('ai_transcriber_results_cache_v3_normalized');
+        } catch (e) {}
+
+        function getFileSignature(file) {
+            return `${file.name}_${file.size}_${file.lastModified || 0}`;
+        }
+
+        function loadTranscriptCache() {
+            try {
+                return JSON.parse(localStorage.getItem(TRANSCRIPT_CACHE_KEY) || '{}');
+            } catch (e) {
+                return {};
+            }
+        }
+
+        let cacheWarningShown = false;
+
+        function saveToTranscriptCache(file, transcript, warning = '') {
+            const cache = loadTranscriptCache();
+            cache[getFileSignature(file)] = { transcript, warning, savedAt: Date.now() };
+            const keys = Object.keys(cache).sort((a, b) => (cache[a].savedAt || 0) - (cache[b].savedAt || 0));
+            while (keys.length > 100) delete cache[keys.shift()];
+            // Если память браузера переполнена, удаляем самые старые записи
+            while (true) {
+                try {
+                    localStorage.setItem(TRANSCRIPT_CACHE_KEY, JSON.stringify(cache));
+                    return;
+                } catch (e) {
+                    if (keys.length <= 1) break;
+                    delete cache[keys.shift()];
+                }
+            }
+            if (!cacheWarningShown) {
+                cacheWarningShown = true;
+                showToast('Память браузера переполнена: сохраните результат в файл', 'error');
+            }
+        }
+
+        function handleFilesSelect(fileList) {
+            const files = Array.from(fileList || []);
+            if (files.length === 0) return;
+
+            const cache = loadTranscriptCache();
+            let added = 0;
+            let skippedDuplicates = 0;
+            let restoredFromCache = 0;
+            const addedNames = [];
+
+            files.forEach(file => {
+                const isDuplicate = fileQueue.some(existing => getFileSignature(existing.file) === getFileSignature(file));
+                if (isDuplicate) {
+                    skippedDuplicates++;
+                    return;
+                }
+
+                const isVideo = file.type.startsWith('video/') || /\.(mp4|webm)$/i.test(file.name);
+                const id = 'f_' + Math.random().toString(36).slice(2, 10);
+                const sig = getFileSignature(file);
+                const cachedEntry = cache[sig];
+
+                const hasCachedTranscript = cachedEntry && typeof cachedEntry.transcript === 'string' && cachedEntry.transcript.trim().length > 0;
+                if (hasCachedTranscript) restoredFromCache++;
+
+                fileQueue.push({
+                    id,
+                    file,
+                    name: file.name,
+                    size: file.size,
+                    objectUrl: URL.createObjectURL(file),
+                    isVideo,
+                    status: hasCachedTranscript ? 'done' : 'pending',
+                    transcript: hasCachedTranscript ? cachedEntry.transcript : '',
+                    progress: '',
+                    warning: hasCachedTranscript ? (cachedEntry.warning || '') : '',
+                    edited: false,
+                    errorMsg: ''
+                });
+                addedNames.push(file.name);
+                if (!activeFileId) activeFileId = id;
+                added++;
+            });
+
+            if (added > 0) {
+                if (added === 1) {
+                    activeFileId = fileQueue[fileQueue.length - 1].id;
+                }
+                loadPlayerForActiveFile();
+                updateUI();
+
+                let msg = added === 1 ? `Добавлен файл: ${addedNames[0]}` : `Добавлено файлов в очередь: ${added}`;
+                if (restoredFromCache > 0) msg += ` (восстановлено из кэша: ${restoredFromCache})`;
+                if (skippedDuplicates > 0) msg += ` (пропущено дублей: ${skippedDuplicates})`;
+                showToast(msg, 'success');
+            } else if (skippedDuplicates > 0) {
+                showToast('Выбранные файлы уже находятся в очереди', 'info');
+            }
+        }
+
+        function selectActiveFile(id) {
+            activeFileId = id;
+            loadPlayerForActiveFile();
+            updateUI();
+            closeFiles();
+        }
+
+        function removeFileFromQueue(id, event) {
+            if (event) event.stopPropagation();
+            if (isProcessingBatch) {
+                showToast('Сначала отмените расшифровку или дождитесь её конца', 'info');
+                return;
+            }
+
+            const idx = fileQueue.findIndex(f => f.id === id);
+            if (idx === -1) return;
+
+            const [removed] = fileQueue.splice(idx, 1);
+            const wasActive = activeFileId === id;
+            if (wasActive) {
+                activeFileId = fileQueue.length > 0 ? fileQueue[0].id : null;
+                loadPlayerForActiveFile();
+            }
+            updateUI();
+            if (!fileQueue.length) closeFiles();
+            showUndo(`Файл «${removed.name}» убран из списка`, () => {
+                if (fileQueue.some(f => getFileSignature(f.file) === getFileSignature(removed.file))) return;
+                fileQueue.splice(Math.min(idx, fileQueue.length), 0, removed);
+                if (wasActive || !activeFileId) activeFileId = removed.id;
+                loadPlayerForActiveFile();
+                updateUI();
+            }, () => { if (!fileQueue.includes(removed)) URL.revokeObjectURL(removed.objectUrl); });
+        }
+
+        function clearAllFiles() {
+            if (isProcessingBatch || !fileQueue.length) return;
+            const removed = fileQueue;
+            const previousActive = activeFileId;
+            fileQueue = [];
+            activeFileId = null;
+            fileInput.value = '';
+            loadPlayerForActiveFile();
+            batchProgressBox.classList.add('hidden');
+            document.getElementById('settings').open = false;
+            updateUI();
+            closeFiles();
+            showUndo('Список файлов очищен', () => {
+                const added = fileQueue.filter(f => !removed.some(r => getFileSignature(r.file) === getFileSignature(f.file)));
+                fileQueue = removed.concat(added);
+                activeFileId = previousActive;
+                loadPlayerForActiveFile();
+                updateUI();
+            }, () => removed.forEach(r => { if (!fileQueue.includes(r)) URL.revokeObjectURL(r.objectUrl); }));
+        }
+
+        const playBtn = document.getElementById('play-btn');
+        const playIcon = document.getElementById('play-icon');
+        const seekBar = document.getElementById('seek-bar');
+        const timeLabel = document.getElementById('time-label');
+        const speedBtn = document.getElementById('speed-btn');
+        const repeatBtn = document.getElementById('repeat-btn');
+        const trackMarks = document.getElementById('track-marks');
+        let playerItemId = null;
+        let repeatPhrase = null; // { start, end } повторяемой фразы
+        let marksKey = '';
+
+        const currentPlayer = () => {
+            const item = fileQueue.find(f => f.id === playerItemId);
+            return item && item.isVideo ? videoPlayer : audioPlayer;
+        };
+
+        const clock = (sec) => {
+            if (!Number.isFinite(sec)) sec = 0;
+            const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = Math.floor(sec % 60);
+            return (h ? `${h}:` : '') + `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        };
+
+        const phraseStarts = () => Array.from(interactiveOutput.querySelectorAll('[data-time]'), p => Number(p.dataset.time));
+
+        function phraseAt(time) {
+            const starts = phraseStarts();
+            let i = -1;
+            starts.forEach((s, n) => { if (s <= time + 0.3) i = n; });
+            if (i === -1) return null;
+            const later = starts.slice(i + 1).find(s => s > starts[i]);
+            return { start: starts[i], end: later === undefined ? Infinity : later };
+        }
+
+        // Отметки на полосе показывают, где начинается каждая фраза
+        function drawMarks(duration) {
+            const item = fileQueue.find(f => f.id === playerItemId);
+            const starts = item && item.id === activeFileId && item.status === 'done' && duration ? phraseStarts().filter(s => s > 0 && s < duration) : [];
+            const key = `${duration}|${starts.join(',')}`;
+            if (key === marksKey) return;
+            marksKey = key;
+            trackMarks.textContent = '';
+            if (starts.length > 160) return;
+            starts.forEach(s => {
+                const mark = document.createElement('span');
+                mark.className = 'mark';
+                mark.style.left = `${s / duration * 100}%`;
+                trackMarks.appendChild(mark);
+            });
+        }
+
+        function refreshPlayer() {
+            const player = currentPlayer();
+            const duration = Number.isFinite(player.duration) ? player.duration : 0;
+            if (repeatPhrase && !player.paused && player.currentTime >= repeatPhrase.end - 0.05) player.currentTime = repeatPhrase.start;
+            const share = duration ? player.currentTime / duration : 0;
+            seekBar.value = Math.round(share * 1000);
+            document.getElementById('track-fill').style.width = `${share * 100}%`;
+            document.getElementById('track-thumb').style.left = `${share * 100}%`;
+            drawMarks(duration);
+            timeLabel.textContent = `${clock(player.currentTime)} / ${clock(duration)}`;
+            playIcon.setAttribute('d', player.paused ? 'M7 4l13 8-13 8z' : 'M7 5h4v14H7zM13 5h4v14h-4z');
+            playBtn.setAttribute('aria-label', player.paused ? 'Воспроизвести' : 'Пауза');
+            const item = fileQueue.find(f => f.id === playerItemId);
+            if (item && duration && item.duration !== duration) {
+                item.duration = duration;
+                updateMeta();
+                renderQueueList();
+            }
+            highlightParagraph();
+        }
+
+        // Подсвечиваем фразу, которая сейчас звучит
+        function highlightParagraph() {
+            const player = currentPlayer();
+            let current = null;
+            if (!player.paused || player.currentTime > 0) {
+                interactiveOutput.querySelectorAll('[data-time]').forEach(p => {
+                    if (Number(p.dataset.time) <= player.currentTime + 0.3) current = p;
+                });
+            }
+            interactiveOutput.querySelectorAll('.para.active').forEach(p => { if (p !== current) p.classList.remove('active'); });
+            if (current && !current.classList.contains('active')) {
+                current.classList.add('active');
+                if (!player.paused) current.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }
+        }
+
+        function togglePlay() {
+            const player = currentPlayer();
+            if (!player.getAttribute('src')) return;
+            if (player.paused) player.play().catch(() => showToast('Браузер не может воспроизвести этот файл', 'error'));
+            else player.pause();
+        }
+
+        function jumpTo(seconds) {
+            const player = currentPlayer();
+            if (!player.getAttribute('src')) return;
+            const max = Number.isFinite(player.duration) ? player.duration : Infinity;
+            const time = Math.min(Math.max(0, seconds), max);
+            if (repeatPhrase) repeatPhrase = phraseAt(time) || repeatPhrase;
+            player.currentTime = time;
+            refreshPlayer();
+        }
+
+        function setRepeat(on) {
+            repeatPhrase = on ? phraseAt(currentPlayer().currentTime) || phraseAt(Infinity) : null;
+            if (on && !repeatPhrase) showToast('Повтор работает, когда есть расшифровка с таймкодами', 'info');
+            repeatBtn.setAttribute('aria-pressed', String(Boolean(repeatPhrase)));
+        }
+
+        playBtn.addEventListener('click', togglePlay);
+        videoPlayer.addEventListener('click', togglePlay);
+        [audioPlayer, videoPlayer].forEach(player => {
+            ['timeupdate', 'play', 'pause', 'loadedmetadata', 'emptied'].forEach(evt => player.addEventListener(evt, refreshPlayer));
+            player.addEventListener('ended', () => {
+                if (!repeatPhrase) return;
+                player.currentTime = repeatPhrase.start;
+                player.play().catch(() => {});
+            });
+        });
+        seekBar.addEventListener('input', () => {
+            const player = currentPlayer();
+            if (Number.isFinite(player.duration)) jumpTo(seekBar.value / 1000 * player.duration);
+        });
+        document.getElementById('back-btn').addEventListener('click', () => jumpTo(currentPlayer().currentTime - 5));
+        document.getElementById('fwd-btn').addEventListener('click', () => jumpTo(currentPlayer().currentTime + 5));
+        repeatBtn.addEventListener('click', () => setRepeat(!repeatPhrase));
+        speedBtn.addEventListener('click', () => {
+            const speeds = [1, 1.25, 1.5, 0.75];
+            const next = speeds[(speeds.indexOf(currentPlayer().playbackRate) + 1) % speeds.length];
+            [audioPlayer, videoPlayer].forEach(p => { p.playbackRate = next; p.defaultPlaybackRate = next; });
+            speedBtn.textContent = `${next}×`;
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeMenu();
+                closeFiles();
+                return;
+            }
+            if (e.ctrlKey || e.metaKey || e.altKey || playerContainer.classList.contains('hidden')) return;
+            if (e.target.closest('input, textarea, select, button, summary, a')) return;
+            if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+            else if (e.key === 'ArrowLeft') { e.preventDefault(); jumpTo(currentPlayer().currentTime - 5); }
+            else if (e.key === 'ArrowRight') { e.preventDefault(); jumpTo(currentPlayer().currentTime + 5); }
+        });
+
+        function loadPlayerForActiveFile() {
+            const item = fileQueue.find(f => f.id === activeFileId);
+            if (item && item.id === playerItemId) return;
+            [audioPlayer, videoPlayer].forEach(p => { p.pause(); p.removeAttribute('src'); p.load(); });
+            playerItemId = item ? item.id : null;
+            repeatPhrase = null;
+            repeatBtn.setAttribute('aria-pressed', 'false');
+            playerContainer.classList.toggle('hidden', !item);
+            videoPlayer.classList.toggle('hidden', !item || !item.isVideo);
+            if (!item) return;
+            currentPlayer().src = item.objectUrl;
+            refreshPlayer();
+        }
+
+        function queueStatus(item) {
+            const length = item.duration ? `, ${clock(item.duration)}` : '';
+            if (item.status === 'uploading') return ['busy', item.progress || 'Загрузка...'];
+            if (item.status === 'processing') return ['busy', item.progress || 'Расшифровывается...'];
+            if (item.status === 'done' && item.notice) return ['warn', 'Прежний текст: повтор не удался'];
+            if (item.status === 'done') return item.warning ? ['warn', `Неполная расшифровка${length}`] : ['done', `Готово${length}`];
+            if (item.status === 'error') return ['error', item.keyError ? 'Не расшифрован: ключ не принят' : `Не расшифрован: ${item.errorMsg}`];
+            return ['', `Ожидает, ${formatBytes(item.size)}`];
+        }
+
+        const CLOSE_ICON = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+        function renderQueueList() {
+            queueCountEl.textContent = fileQueue.length;
+            fileQueueSection.classList.toggle('hidden', fileQueue.length === 0);
+            const focused = document.activeElement && fileQueueList.contains(document.activeElement) ? document.activeElement : null;
+            const keep = focused ? [focused.closest('.item').dataset.id, focused.className] : null;
+            fileQueueList.textContent = '';
+
+            fileQueue.forEach(item => {
+                const [kind, text] = queueStatus(item);
+                const keyProblem = item.keyError && (item.status === 'error' || item.notice);
+                const row = document.createElement('div');
+                row.className = `item${item.id === activeFileId ? ' active' : ''}`;
+                row.dataset.id = item.id;
+                row.innerHTML = `
+                    <div class="item-row">
+                        <button type="button" class="item-main" title="${escapeHtml(item.name)}"${item.id === activeFileId ? ' aria-current="true"' : ''}>
+                            <span class="item-name">${escapeHtml(item.name)}</span>
+                            <span class="bar${item.status === 'uploading' ? '' : ' hidden'}"><span style="width:${item.percent || 0}%"></span></span>
+                            <span class="item-meta ${kind}">${escapeHtml(text.length > 90 ? `${text.slice(0, 88)}…` : text)}</span>
+                        </button>
+                        <button type="button" class="icon-btn remove" aria-label="Убрать из списка: ${escapeHtml(item.name)}">${CLOSE_ICON}</button>
+                    </div>
+                    ${keyProblem ? '<div class="item-fix"><button type="button" class="btn">Сменить ключ</button></div>' : ''}`;
+                row.querySelector('.item-main').addEventListener('click', () => selectActiveFile(item.id));
+                row.querySelector('.remove').addEventListener('click', (e) => removeFileFromQueue(item.id, e));
+                if (keyProblem) row.querySelector('.item-fix button').addEventListener('click', openKeyEditor);
+                fileQueueList.appendChild(row);
+            });
+            if (keep) {
+                const again = fileQueueList.querySelector(`[data-id="${keep[0]}"] .${keep[1].split(' ').pop()}`);
+                if (again) again.focus({ preventScroll: true });
+            }
+        }
+
+        function updateMeta() {
+            const item = fileQueue.find(f => f.id === activeFileId);
+            const [kind, text] = item ? queueStatus(item) : ['', ''];
+            document.getElementById('file-meta').textContent = kind === 'error' ? 'Не расшифрован' : text;
+        }
+
+        function updateSettingsSummary() {
+            const option = targetLangSelect.selectedOptions[0];
+            document.getElementById('settings-summary').textContent = targetLangSelect.value ? `Перевод: ${option.textContent}` : 'Настройки, без перевода';
+        }
+
+        function updateUI() {
+            placeKeyEditor();
+            renderQueueList();
+            updateSettingsSummary();
+
+            const hasFiles = fileQueue.length > 0;
+            const activeItem = fileQueue.find(f => f.id === activeFileId);
+            const completedItems = fileQueue.filter(f => f.status === 'done' && f.transcript);
+            const waiting = fileQueue.filter(f => f.status !== 'done');
+
+            transcribeBtn.disabled = !waiting.length || isProcessingBatch;
+            transcribeSingleBtn.disabled = !activeItem || isProcessingBatch;
+            transcribeSingleBtn.classList.toggle('hidden', isProcessingBatch || !activeItem || (fileQueue.length < 2 && activeItem.status !== 'done'));
+            transcribeSingleBtn.textContent = activeItem && activeItem.status === 'done' ? 'Расшифровать выбранный заново' : 'Только выбранный файл';
+            clearAllBtn.disabled = isProcessingBatch || !hasFiles;
+            document.getElementById('cancel-btn').classList.toggle('hidden', !isProcessingBatch);
+            transcribeBtn.classList.toggle('hidden', isProcessingBatch);
+
+            transcribeBtnText.textContent = waiting.length > 1 ? `Расшифровать файлы: ${waiting.length}` : 'Расшифровать';
+            document.getElementById('run-hint').textContent = isProcessingBatch ? ''
+                : !hasFiles ? 'Сначала добавьте файл.'
+                : !waiting.length ? 'Все файлы расшифрованы.'
+                : !savedApiKey ? 'Понадобится ключ Gemini.' : '';
+
+            fileTitle.textContent = activeItem ? activeItem.name : 'Транскрибатор';
+            updateMeta();
+
+            // Видимость переключаем без «мигания», чтобы редактор не терял курсор
+            const status = activeItem ? activeItem.status : null;
+            const isDone = status === 'done';
+
+            document.getElementById('start-state').classList.toggle('hidden', Boolean(activeItem));
+            errorState.classList.toggle('hidden', status !== 'error');
+            loadingState.classList.toggle('hidden', status !== 'uploading' && status !== 'processing');
+            emptyState.classList.toggle('hidden', status !== 'pending');
+            viewBox.classList.toggle('hidden', !isDone || isRawView);
+            rawOutput.classList.toggle('hidden', !isDone || !isRawView);
+            warningBox.classList.toggle('hidden', !isDone || !(activeItem.notice || activeItem.warning));
+            document.getElementById('view-seg').classList.toggle('hidden', !isDone);
+
+            const canExportActive = Boolean(isDone && activeItem.transcript);
+            copyBtn.disabled = !canExportActive;
+            downloadTxtBtn.disabled = !canExportActive;
+            downloadSrtBtn.disabled = !canExportActive;
+            downloadBtn.classList.toggle('hidden', !canExportActive && !completedItems.length);
+            batchExportBar.classList.toggle('hidden', !(fileQueue.length > 1 && completedItems.length));
+            completedCountEl.textContent = `${completedItems.length} из ${fileQueue.length}`;
+            if (downloadBtn.classList.contains('hidden')) closeMenu();
+
+            if (status === 'pending') {
+                emptyTitle.textContent = 'Файл готов к расшифровке';
+                emptySubtitle.textContent = targetLangSelect.value ? `С переводом: ${targetLangSelect.selectedOptions[0].textContent}. Поменять можно в настройках.` : 'Без перевода. Выбрать язык можно в настройках.';
+                document.getElementById('run-active-btn').disabled = isProcessingBatch;
+                const all = document.getElementById('run-all-btn');
+                all.classList.toggle('hidden', waiting.length < 2);
+                all.disabled = isProcessingBatch;
+                all.textContent = `Все ожидающие: ${waiting.length}`;
+            } else if (status === 'uploading') {
+                loadingTitle.textContent = 'Загружаем файл в Google';
+                loadingSubtitle.textContent = activeItem.progress || 'Подготовка загрузки...';
+                loadingBar.style.width = `${activeItem.percent || 5}%`;
+            } else if (status === 'processing') {
+                loadingTitle.textContent = 'Нейросеть расшифровывает';
+                loadingSubtitle.textContent = activeItem.progress || 'Длинные записи могут обрабатываться несколько минут';
+                loadingBar.style.width = '80%';
+            } else if (status === 'error') {
+                errorMessageEl.textContent = activeItem.errorMsg;
+                document.getElementById('error-key-btn').classList.toggle('hidden', !activeItem.keyError);
+            } else if (isDone) {
+                document.getElementById('warning-text').textContent = [activeItem.notice, activeItem.warning].filter(Boolean).join(' ');
+                document.getElementById('warning-key-btn').classList.toggle('hidden', !(activeItem.notice && activeItem.keyError));
+                if (rawOutput.value !== activeItem.transcript) rawOutput.value = activeItem.transcript;
+                renderInteractiveOutput(activeItem.transcript);
+            }
+            translationSwitch.classList.toggle('hidden', !isDone || isRawView || viewBox.classList.contains('single'));
+            refreshPlayer();
+            requestAnimationFrame(placeToasts);
+        }
+
+        document.getElementById('empty-settings-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            openFiles();
+            document.getElementById('settings').open = true;
+            targetLangSelect.focus();
+        });
+
+        const downloadBtn = document.getElementById('download-btn');
+        const downloadMenu = document.getElementById('download-menu');
+        const translationSwitch = document.getElementById('translation-switch');
+
+        function closeMenu() {
+            if (downloadMenu.classList.contains('hidden')) return;
+            const hadFocus = downloadMenu.contains(document.activeElement);
+            downloadMenu.classList.add('hidden');
+            downloadBtn.setAttribute('aria-expanded', 'false');
+            if (hadFocus) downloadBtn.focus();
+        }
+        downloadBtn.addEventListener('click', () => {
+            const open = downloadMenu.classList.toggle('hidden') === false;
+            downloadBtn.setAttribute('aria-expanded', String(open));
+        });
+        downloadMenu.addEventListener('click', (e) => { if (e.target.closest('button')) setTimeout(closeMenu, 0); });
+        document.addEventListener('click', (e) => { if (!e.target.closest('.menu-wrap')) closeMenu(); });
+
+        let translationHidden = false;
+        function setTranslationHidden(hidden) {
+            translationHidden = hidden;
+            viewBox.classList.toggle('hide-trans', hidden);
+            interactiveOutput.querySelectorAll('.para.revealed').forEach(p => p.classList.remove('revealed'));
+            translationSwitch.setAttribute('aria-checked', String(!hidden));
+            document.getElementById('translation-label').textContent = hidden ? 'Перевод скрыт' : 'Перевод виден';
+        }
+        translationSwitch.addEventListener('click', () => { setTranslationHidden(!translationHidden); saveSettings(); });
+
+        // =========================================================================
+        // ОБРАБОТЧИКИ ЗАГРУЗКИ ФАЙЛОВ И НАСТРОЕК
+        // =========================================================================
+        dropZone.addEventListener('click', () => fileInput.click());
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files.length > 0) {
+                handleFilesSelect(e.target.files);
+                fileInput.value = '';
+            }
+        });
+
+        ['dragenter', 'dragover'].forEach(evt => {
+            dropZone.addEventListener(evt, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropZone.classList.add('drag');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach(evt => {
+            dropZone.addEventListener(evt, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropZone.classList.remove('drag');
+                if (evt === 'drop' && e.dataTransfer && e.dataTransfer.files.length > 0) handleFilesSelect(e.dataTransfer.files);
+            });
+        });
+
+        document.getElementById('start-add-btn').addEventListener('click', () => fileInput.click());
+
+        // Файл, брошенный мимо зоны, не должен открываться вместо приложения
+        ['dragover', 'drop'].forEach(evt => window.addEventListener(evt, e => e.preventDefault()));
+        window.addEventListener('drop', (e) => {
+            if (e.dataTransfer && e.dataTransfer.files.length > 0) handleFilesSelect(e.dataTransfer.files);
+        });
+
+        clearAllBtn.addEventListener('click', clearAllFiles);
+
+        clearCacheBtn.addEventListener('click', () => {
+            const backup = localStorage.getItem(TRANSCRIPT_CACHE_KEY);
+            if (!backup) return showToast('Сохранённых текстов нет', 'info');
+            localStorage.removeItem(TRANSCRIPT_CACHE_KEY);
+            showUndo('Сохранённые тексты удалены из памяти браузера', () => {
+                try { localStorage.setItem(TRANSCRIPT_CACHE_KEY, JSON.stringify({ ...JSON.parse(backup), ...loadTranscriptCache() })); }
+                catch (e) { showToast('Не удалось вернуть: память браузера переполнена', 'error'); }
+            });
+        });
+
+        const SETTINGS_KEY = 'ai_transcriber_settings';
+
+        function saveSettings() {
+            localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+                targetLang: targetLangSelect.value,
+                concurrency: concurrencySelect.value,
+                hideTranslation: translationHidden
+            }));
+        }
+
+        (function restoreSettings() {
+            try {
+                const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+                if (saved.translate !== false && saved.targetLang) targetLangSelect.value = saved.targetLang;
+                if (saved.concurrency) concurrencySelect.value = saved.concurrency;
+                if (saved.hideTranslation) setTranslationHidden(true);
+            } catch (e) {}
+        })();
+
+        targetLangSelect.addEventListener('change', () => { saveSettings(); updateUI(); });
+        concurrencySelect.addEventListener('change', saveSettings);
+
+        // Построение промпта для Gemini (простой и надёжный режим: только таймкоды)
+        function buildPrompt() {
+            const shouldTranslate = Boolean(targetLangSelect.value);
+            const targetLang = targetLangSelect.value;
+
+            let translateInstruction = '';
+            if (shouldTranslate) {
+                translateInstruction = `\nПосле каждого абзаца с новой строки добавляй его точный перевод на ${targetLang} (начиная строку со значка ↳ ).`;
+            }
+
+            return `Сделай точную дословную транскрипцию этой аудио/видеозаписи на языке оригинала с таймкодами.
+
+ПРАВИЛА ФОРМАТИРОВАНИЯ:
+1. Каждая смысловая часть, объявление или реплика начинается с таймкода в начале строки в формате [MM:SS] Текст... (если запись длится больше часа — [HH:MM:SS]).
+2. НЕ добавляй метки спикеров (не пиши "Speaker 1", "Sprecher 1", "Спикер 1" и т.п.) — выводи только таймкод и сам текст.
+3. Объединяй подряд идущие предложения одной мысли или объявления в один связный абзац с общим начальным таймкодом (не дроби каждое предложение на отдельную строку).
+4. При смене темы, нового номера задания или нового собеседника в диалоге начинай новую строку с новым таймкодом.
+5. Расставь правильную пунктуацию, заглавные буквы и корректное написание имён и названий.${translateInstruction}
+6. Не пиши никаких вступительных или заключительных комментариев — выводи только готовую транскрипцию.`;
+        }
+
+        // Автоматическая нормализация транскрипции:
+        // Приводит таймкоды к единому виду [MM:SS] и убирает случайные метки спикеров, если модель их добавила
+        function normalizeTranscript(rawText) {
+            const lines = rawText.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('```'));
+            const lineRegex = /^\[?((?:\d{1,2}:)?\d{1,3}:\d{2})(?!\d)\]?\s*(?:(?:Sprecher|Speaker|Спикер)\s*\d*\s*:\s*)?(.*)$/i;
+
+            const normalized = [];
+            let pendingTime = null; // таймкод, стоящий на отдельной строке
+            for (const line of lines) {
+                const match = line.startsWith('↳') ? null : line.match(lineRegex);
+                if (match) {
+                    const time = match[1].replace(/^0{1,2}:(\d{1,2}:\d{2})$/, '$1');
+                    const content = match[2].trim();
+                    if (content) {
+                        normalized.push(`[${time}] ${content}`);
+                        pendingTime = null;
+                    } else {
+                        pendingTime = time;
+                    }
+                } else if (pendingTime) {
+                    normalized.push(`[${pendingTime}] ${line}`);
+                    pendingTime = null;
+                } else if (line.startsWith('↳') || normalized.length === 0 || normalized[normalized.length - 1].startsWith('↳')) {
+                    normalized.push(line);
+                } else {
+                    normalized[normalized.length - 1] += ' ' + line;
+                }
+            }
+
+            return normalized.join('\n');
+        }
+
+        // =========================================================================
+        // РАБОТА С GEMINI API
+        // =========================================================================
+        const API_ROOT = 'https://generativelanguage.googleapis.com';
+        const MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+        const INLINE_LIMIT_BYTES = 14 * 1024 * 1024;   // в Base64 это меньше 20 МБ
+        const MAX_FILE_BYTES = 2 * 1024 * 1024 * 1024; // лимит File API
+        const MAX_CONTINUATIONS = 5;
+        const FILE_PROCESSING_TIMEOUT_MS = 10 * 60 * 1000;
+
+        // Отмена: один AbortController на весь запуск
+        let batchAbort = null;
+        const isCancelled = () => Boolean(batchAbort && batchAbort.signal.aborted);
+        const cancelledError = () => new DOMException('Расшифровка отменена', 'AbortError');
+        const throwIfCancelled = () => { if (isCancelled()) throw cancelledError(); };
+
+        const sleep = (ms) => new Promise((resolve, reject) => {
+            const signal = batchAbort && batchAbort.signal;
+            if (signal && signal.aborted) return reject(cancelledError());
+            const onAbort = () => { clearTimeout(timer); reject(cancelledError()); };
+            const timer = setTimeout(() => { if (signal) signal.removeEventListener('abort', onAbort); resolve(); }, ms);
+            if (signal) signal.addEventListener('abort', onAbort, { once: true });
+        });
+
+        class ApiError extends Error {
+            constructor(message, status) {
+                super(message);
+                this.status = status;
+            }
+        }
+
+        const isTransient = (status) => status === 408 || status === 429 || status >= 500;
+
+        function describeApiError(status, detail) {
+            if (status === 429) return 'Превышен лимит запросов Google (429). Подождите минуту или поставьте в настройках «Файлов одновременно: 1».';
+            if (isKeyProblem(status, detail)) return `Google не принял ключ (${status}). Проверьте, что он скопирован полностью, не отозван и имеет доступ к Gemini API.`;
+            if (status >= 500) return `Сервер Google временно перегружен (${status}). Попробуйте позже.`;
+            return detail ? `Google вернул ошибку ${status}: ${detail}` : `Ошибка Google: ${status}`;
+        }
+
+        const isKeyProblem = (status, detail) => status === 401 || status === 403 || /api[ _]key/i.test(detail || '');
+
+        // Повторяем только временные сбои (сеть, 408, 429, 5xx); ошибки ключа и запроса возвращаем сразу
+        async function apiFetch(url, options, maxRetries = 3) {
+            let delay = 2000;
+            for (let attempt = 1; ; attempt++) {
+                let response;
+                try {
+                    response = await fetch(url, { ...options, signal: batchAbort ? batchAbort.signal : undefined });
+                } catch (e) {
+                    throwIfCancelled();
+                    if (attempt >= maxRetries) throw new ApiError('Нет связи с сервером Google. Проверьте интернет.', 0);
+                    await sleep(delay);
+                    delay *= 2;
+                    continue;
+                }
+                if (response.ok) return response;
+                if (isTransient(response.status) && attempt < maxRetries) {
+                    await sleep(response.status === 429 ? delay * 4 : delay);
+                    delay *= 2;
+                    continue;
+                }
+                const data = await response.json().catch(() => ({}));
+                const error = new ApiError(describeApiError(response.status, data.error?.message), response.status);
+                error.keyError = isKeyProblem(response.status, data.error?.message);
+                throw error;
+            }
+        }
+
+        // Передача тела файла с показом прогресса
+        function sendFileBody(url, blob, onProgress) {
+            return new Promise((resolve, reject) => {
+                const xhr = new XMLHttpRequest();
+                xhr.open('POST', url);
+                xhr.setRequestHeader('X-Goog-Upload-Offset', '0');
+                xhr.setRequestHeader('X-Goog-Upload-Command', 'upload, finalize');
+                xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round(e.loaded / e.total * 100)); };
+                xhr.onload = () => {
+                    if (xhr.status < 200 || xhr.status >= 300) {
+                        return reject(new ApiError(`Ошибка передачи файла в File API (${xhr.status})`, xhr.status));
+                    }
+                    try { resolve(JSON.parse(xhr.responseText)); }
+                    catch (e) { reject(new Error('Непонятный ответ сервера после загрузки файла.')); }
+                };
+                xhr.onerror = () => reject(new ApiError('Связь прервалась во время загрузки файла.', 0));
+                xhr.onabort = () => reject(cancelledError());
+                if (isCancelled()) return reject(cancelledError());
+                if (batchAbort) batchAbort.signal.addEventListener('abort', () => xhr.abort(), { once: true });
+                xhr.send(blob);
+            });
+        }
+
+        function deleteUploadedFile(name, apiKey) {
+            fetch(`${API_ROOT}/v1beta/${name}`, { method: 'DELETE', headers: { 'x-goog-api-key': apiKey } }).catch(() => {});
+        }
+
+        // Прямая бинарная загрузка через Gemini File API (файлы до 2 ГБ)
+        async function uploadMediaViaFileApi(file, mimeType, apiKey, onProgress) {
+            const initResponse = await apiFetch(`${API_ROOT}/upload/v1beta/files`, {
+                method: 'POST',
+                headers: {
+                    'x-goog-api-key': apiKey,
+                    'X-Goog-Upload-Protocol': 'resumable',
+                    'X-Goog-Upload-Command': 'start',
+                    'X-Goog-Upload-Header-Content-Length': String(file.size),
+                    'X-Goog-Upload-Header-Content-Type': mimeType,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ file: { display_name: file.name } })
+            });
+
+            const uploadUrl = initResponse.headers.get('x-goog-upload-url');
+            if (!uploadUrl) throw new Error('Сервер не вернул URL для загрузки файла.');
+
+            const info = await sendFileBody(uploadUrl, file, pct => onProgress(`Загружено ${pct}%`, pct));
+            let fileObj = info.file || info;
+            if (!fileObj?.uri) throw new Error('Не удалось получить ссылку на загруженный файл.');
+            const name = fileObj.name;
+
+            try {
+                const deadline = Date.now() + FILE_PROCESSING_TIMEOUT_MS;
+                while (fileObj.state === 'PROCESSING') {
+                    if (Date.now() > deadline) throw new Error('Google слишком долго обрабатывает файл. Попробуйте позже.');
+                    onProgress('Google обрабатывает файл...');
+                    await sleep(3000);
+                    const res = await apiFetch(`${API_ROOT}/v1beta/${name}`, { headers: { 'x-goog-api-key': apiKey } });
+                    fileObj = { ...fileObj, ...(await res.json()) };
+                }
+                if (fileObj.state === 'FAILED') throw new Error('Сервер Google не смог обработать этот медиафайл.');
+            } catch (e) {
+                deleteUploadedFile(name, apiKey);
+                throw e;
+            }
+
+            return { name, fileUri: fileObj.uri, mimeType: fileObj.mimeType || mimeType };
+        }
+
+        // Конвертация Blob/File в Base64
+        function blobToBase64(blob) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
+                reader.onerror = () => reject(new Error('Не удалось прочитать файл.'));
+                reader.readAsDataURL(blob);
+            });
+        }
+
+        // Один запрос расшифровки с переходом на запасные модели
+        async function requestTranscript(apiKey, mediaPart, promptText) {
+            const payload = {
+                systemInstruction: {
+                    parts: [{
+                        text: "Ты профессиональный стенографист. Твоя единственная задача — делать ПОЛНУЮ дословную транскрипцию аудио/видео до самого конца на языке оригинала в формате: [MM:SS] Текст... Не используй метки спикеров (Speaker/Sprecher/Спикер). Никогда не обрывай транскрипцию раньше конца записи."
+                    }]
+                },
+                contents: [{ role: 'user', parts: [mediaPart, { text: promptText }] }],
+                generationConfig: { maxOutputTokens: 65536, thinkingConfig: { thinkingLevel: 'low' } }
+            };
+            const body = JSON.stringify(payload);
+
+            let lastError = null;
+            for (const model of MODELS) {
+                try {
+                    const response = await apiFetch(`${API_ROOT}/v1beta/models/${model}:generateContent`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+                        body
+                    });
+                    const data = await response.json();
+                    const candidate = data?.candidates?.[0];
+                    const text = (candidate?.content?.parts || [])
+                        .filter(p => !p.thought && typeof p.text === 'string')
+                        .map(p => p.text)
+                        .join('')
+                        .trim();
+                    const finishReason = candidate?.finishReason || data?.promptFeedback?.blockReason || 'EMPTY';
+                    if (text) return { text, finishReason };
+                    lastError = new Error(`Модель ${model} вернула пустой ответ (причина: ${finishReason}).`);
+                } catch (e) {
+                    // Следующую модель пробуем, если эта перегружена, исчерпала лимит или недоступна
+                    const tryNext = isTransient(e.status) || e.status === 404 || (e.status === 400 && /thinking/i.test(e.message));
+                    if (!tryNext) throw e;
+                    lastError = e;
+                }
+            }
+            throw lastError || new Error('Нейросеть вернула пустой ответ.');
+        }
+
+        const lineSeconds = (line) => {
+            const m = line.match(/^\[((?:\d{1,2}:)?\d{1,3}:\d{2})\]/);
+            return m ? parseTimeToSeconds(m[1]) : null;
+        };
+
+        // Полная расшифровка: если ответ упёрся в лимит длины, запрашиваем продолжение
+        async function transcribeMedia(apiKey, mediaPart, onProgress) {
+            const prompt = buildPrompt();
+            let result = await requestTranscript(apiKey, mediaPart, prompt);
+            let lines = normalizeTranscript(result.text).split('\n');
+            let continuations = 0;
+            let lastResume = -1;
+            const incomplete = 'Расшифровка неполная: ответ оборвался из-за ограничения длины. Проверьте конец текста.';
+
+            while (result.finishReason === 'MAX_TOKENS') {
+                // Последний абзац мог оборваться на полуслове, поэтому запрашиваем его заново
+                let cut = lines.length - 1;
+                while (cut >= 0 && lineSeconds(lines[cut]) === null) cut--;
+                const resume = cut > 0 ? lineSeconds(lines[cut]) : null;
+                if (resume === null || resume <= lastResume || continuations >= MAX_CONTINUATIONS) {
+                    return { transcript: lines.join('\n'), warning: incomplete };
+                }
+                lastResume = resume;
+                continuations++;
+                const stamp = lines[cut].match(/^\[[^\]]+\]/)[0];
+                onProgress(`Длинная запись: получаем продолжение с ${stamp}`);
+                try {
+                    result = await requestTranscript(apiKey, mediaPart,
+                        `${prompt}\n\nВАЖНО: начало записи уже расшифровано. Расшифруй только часть начиная с таймкода ${stamp} и до самого конца записи.`);
+                } catch (e) {
+                    throwIfCancelled();
+                    return { transcript: lines.join('\n'), warning: `${incomplete} (${e.message})` };
+                }
+                const next = normalizeTranscript(result.text).split('\n');
+                const first = next.findIndex(l => { const t = lineSeconds(l); return t !== null && t >= resume; });
+                if (first === -1) return { transcript: lines.join('\n'), warning: incomplete };
+                lines = lines.slice(0, cut).concat(next.slice(first));
+            }
+
+            const warning = result.finishReason === 'STOP' ? '' : `Расшифровка может быть неполной (причина остановки: ${result.finishReason}).`;
+            return { transcript: lines.join('\n'), warning };
+        }
+
+        // Обработка одного файла из очереди
+        async function processSingleFileItem(item) {
+            const apiKey = savedApiKey;
+            let uploadedName = null;
+            const onProgress = (text, percent) => {
+                item.progress = text;
+                if (percent !== undefined) item.percent = percent;
+                if (activeFileId === item.id) {
+                    loadingSubtitle.textContent = text;
+                    if (percent !== undefined) loadingBar.style.width = `${percent}%`;
+                }
+                const row = fileQueueList.querySelector(`[data-id="${item.id}"]`);
+                if (row) {
+                    row.querySelector('.item-meta').textContent = text;
+                    row.querySelector('.bar span').style.width = `${item.percent || 0}%`;
+                }
+            };
+
+            const previous = item.status === 'done' && item.transcript ? { warning: item.warning } : null;
+            try {
+                item.notice = '';
+                item.errorMsg = '';
+                item.keyError = false;
+                item.progress = '';
+                item.percent = 0;
+                if (item.file.size > MAX_FILE_BYTES) throw new Error('Файл больше 2 ГБ: это предел Gemini File API.');
+
+                const mimeType = getValidMimeType(item.file);
+                let mediaPart;
+                if (item.file.size > INLINE_LIMIT_BYTES) {
+                    item.status = 'uploading';
+                    updateUI();
+                    const uploaded = await uploadMediaViaFileApi(item.file, mimeType, apiKey, onProgress);
+                    uploadedName = uploaded.name;
+                    mediaPart = { fileData: { mimeType: uploaded.mimeType, fileUri: uploaded.fileUri } };
+                } else {
+                    mediaPart = { inlineData: { mimeType, data: await blobToBase64(item.file) } };
+                }
+
+                throwIfCancelled();
+                item.status = 'processing';
+                item.progress = '';
+                updateUI();
+
+                const { transcript, warning } = await transcribeMedia(apiKey, mediaPart, onProgress);
+                if (!transcript.trim()) throw new Error('Нейросеть не вернула текст расшифровки.');
+
+                item.transcript = transcript;
+                item.warning = warning;
+                item.edited = false;
+                item.status = 'done';
+                saveToTranscriptCache(item.file, transcript, warning);
+                return true;
+            } catch (err) {
+                const cancelled = isCancelled();
+                if (!cancelled) console.error(err);
+                const message = err.message || 'Неизвестная ошибка при расшифровке файла.';
+                item.keyError = !cancelled && Boolean(err.keyError);
+                if (previous) {
+                    item.status = 'done';
+                    item.warning = previous.warning;
+                    item.notice = cancelled ? '' : `Повторная расшифровка не удалась, показан прежний текст. Причина: ${message}`;
+                } else if (cancelled) {
+                    item.status = 'pending';
+                } else {
+                    item.status = 'error';
+                    item.errorMsg = message;
+                }
+                return false;
+            } finally {
+                if (uploadedName) deleteUploadedFile(uploadedName, apiKey);
+                updateUI();
+            }
+        }
+
+        // =========================================================================
+        // ПАКЕТНЫЙ ЗАПУСК (ПАРАЛЛЕЛЬНАЯ ОЧЕРЕДЬ В 1–4 ПОТОКА)
+        // =========================================================================
+        async function runBatchTranscription(onlyActive = false) {
+            if (isProcessingBatch) return;
+
+            const targets = onlyActive
+                ? fileQueue.filter(f => f.id === activeFileId)
+                : fileQueue.filter(f => f.status !== 'done');
+
+            if (targets.length === 0) {
+                showToast('Все файлы в очереди уже расшифрованы!', 'info');
+                return;
+            }
+
+            if (!savedApiKey && apiKeyInput.value.trim()) commitApiKey();
+            if (!savedApiKey) {
+                showToast('Сначала сохраните ключ Gemini', 'error');
+                openKeyEditor();
+                return;
+            }
+
+            if (targets.some(t => t.edited) && !confirm('Вы редактировали этот текст. Расшифровать заново и заменить его?')) return;
+
+            isProcessingBatch = true;
+            batchAbort = new AbortController();
+            const total = targets.length;
+            let completed = 0;
+            let successCount = 0;
+
+            if (total > 1) {
+                batchProgressBox.classList.remove('hidden');
+                batchProgressLabel.textContent = `Обработано 0 из ${total}`;
+                batchProgressPercent.textContent = '0%';
+                batchProgressBar.style.width = '0%';
+            } else {
+                batchProgressBox.classList.add('hidden');
+            }
+
+            updateUI();
+            closeFiles();
+
+            const maxWorkers = onlyActive ? 1 : Math.min(Number(concurrencySelect.value || 3), total);
+            let nextIndex = 0;
+
+            async function worker() {
+                while (nextIndex < total && !isCancelled()) {
+                    const currentIdx = nextIndex++;
+                    const item = targets[currentIdx];
+
+                    if (total === 1) {
+                        activeFileId = item.id;
+                        loadPlayerForActiveFile();
+                    }
+
+                    const ok = await processSingleFileItem(item);
+                    if (ok) successCount++;
+
+                    completed++;
+                    if (total > 1) {
+                        const pct = Math.round((completed / total) * 100);
+                        batchProgressLabel.textContent = `Обработано ${completed} из ${total}`;
+                        batchProgressPercent.textContent = `${pct}%`;
+                        batchProgressBar.style.width = `${pct}%`;
+                    }
+                }
+            }
+
+            const workers = Array.from({ length: maxWorkers }, () => worker());
+            await Promise.all(workers);
+
+            const wasCancelled = isCancelled();
+            batchAbort = null;
+            isProcessingBatch = false;
+            if (wasCancelled) batchProgressBox.classList.add('hidden');
+            updateUI();
+
+            if (wasCancelled) {
+                showToast(successCount ? `Расшифровка отменена. Успели расшифровать: ${successCount}` : 'Расшифровка отменена', 'info');
+            } else if (successCount === total) {
+                showToast(total === 1 ? 'Транскрипция успешно завершена!' : `Готово! Расшифровано файлов: ${successCount}`, 'success');
+            } else {
+                showToast(`Завершено: ${successCount} успешно, ${total - successCount} с ошибкой`, 'info');
+            }
+        }
+
+        function cancelBatch() {
+            if (batchAbort) batchAbort.abort();
+        }
+        document.getElementById('cancel-btn').addEventListener('click', cancelBatch);
+        document.getElementById('cancel-loading-btn').addEventListener('click', cancelBatch);
+
+        window.addEventListener('beforeunload', (e) => {
+            if (isProcessingBatch) e.preventDefault();
+        });
+
+        transcribeBtn.addEventListener('click', () => runBatchTranscription(false));
+        document.getElementById('run-all-btn').addEventListener('click', () => runBatchTranscription(false));
+        document.getElementById('run-active-btn').addEventListener('click', () => runBatchTranscription(true));
+        document.getElementById('error-key-btn').addEventListener('click', openKeyEditor);
+        document.getElementById('warning-key-btn').addEventListener('click', openKeyEditor);
+        transcribeSingleBtn.addEventListener('click', () => runBatchTranscription(true));
+        retryActiveBtn.addEventListener('click', () => runBatchTranscription(true));
+
+        // =========================================================================
+        // ИНТЕРАКТИВНЫЙ ВЫВОД, ПЕРЕМОТКА ПЛЕЕРА И РЕДАКТОР
+        // =========================================================================
+        function parseTimeToSeconds(timeStr) {
+            const clean = timeStr.replace(/[\[\]]/g, '').split(',')[0].trim();
+            const parts = clean.split(':').map(Number);
+            if (parts.length === 3) {
+                return parts[0] * 3600 + parts[1] * 60 + parts[2];
+            } else if (parts.length === 2) {
+                return parts[0] * 60 + parts[1];
+            }
+            return 0;
+        }
+
+        function seekMedia(seconds) {
+            const player = currentPlayer();
+            if (!player.getAttribute('src')) return;
+            jumpTo(seconds);
+            if (repeatPhrase) repeatPhrase = phraseAt(seconds);
+            player.play().catch(() => {});
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        let renderedText = null;
+
+        function renderInteractiveOutput(text) {
+            if (text !== renderedText) { // иначе не сбрасываем прокрутку
+                renderedText = text;
+                interactiveOutput.textContent = '';
+                // Таймкодом считается только время в начале строки: "um 14:30" внутри текста остаётся текстом
+                const timestampRegex = /^\s*(\[(?:\d{1,2}:)?\d{1,3}:\d{2}\]|(?:\d{1,2}:)?\d{1,3}:\d{2}(?:,\d{3})?)\s*(.*)$/;
+                let para = null;
+                let translated = false;
+
+                const make = (tag, className, content) => {
+                    const el = document.createElement(tag);
+                    el.className = className;
+                    if (content !== undefined) el.textContent = content;
+                    return el;
+                };
+                const addParagraph = () => {
+                    para = make('div', 'para');
+                    para.append(make('div', 'col-orig'), make('div', 'col-trans'));
+                    interactiveOutput.appendChild(para);
+                };
+                const addTranslation = (content) => {
+                    const cell = para.querySelector('.col-trans');
+                    if (!cell.querySelector('.reveal')) {
+                        const reveal = make('button', 'reveal', 'Показать перевод');
+                        reveal.type = 'button';
+                        const own = para;
+                        reveal.addEventListener('click', () => own.classList.add('revealed'));
+                        cell.appendChild(reveal);
+                    }
+                    cell.appendChild(make('div', 'trans', content));
+                    translated = true;
+                };
+
+                text.split('\n').forEach(line => {
+                    if (!line.trim()) return;
+                    const match = line.match(timestampRegex);
+                    if (match) {
+                        const stamp = match[1].replace(/[\[\]]/g, '');
+                        const seconds = parseTimeToSeconds(stamp);
+                        addParagraph();
+                        para.dataset.time = seconds;
+                        const btn = make('button', 'stamp', stamp);
+                        btn.type = 'button';
+                        btn.title = `Слушать с ${stamp}`;
+                        btn.addEventListener('click', () => seekMedia(seconds));
+                        para.prepend(btn);
+                        para.querySelector('.col-orig').appendChild(make('div', 'orig', match[2]));
+                        return;
+                    }
+                    if (!para) addParagraph();
+                    if (line.trim().startsWith('↳')) addTranslation(line.trim().slice(1).trim());
+                    else para.querySelector('.col-orig').appendChild(make('div', 'orig', line));
+                });
+                viewBox.classList.toggle('single', !translated);
+                if (repeatPhrase) repeatPhrase = phraseAt(currentPlayer().currentTime);
+                repeatBtn.setAttribute('aria-pressed', String(Boolean(repeatPhrase)));
+            }
+            highlightParagraph();
+        }
+
+        rawOutput.addEventListener('input', () => {
+            const activeItem = fileQueue.find(f => f.id === activeFileId);
+            if (activeItem) {
+                activeItem.transcript = rawOutput.value;
+                activeItem.edited = true;
+                saveToTranscriptCache(activeItem.file, activeItem.transcript, activeItem.warning);
+                renderInteractiveOutput(activeItem.transcript);
+                refreshPlayer();
+            }
+        });
+
+        function setView(raw) {
+            isRawView = raw;
+            [[viewInteractiveBtn, !raw], [viewRawBtn, raw]].forEach(([btn, on]) => {
+                btn.classList.toggle('active', on);
+                btn.setAttribute('aria-pressed', on);
+            });
+            updateUI();
+        }
+
+        viewInteractiveBtn.addEventListener('click', () => setView(false));
+        viewRawBtn.addEventListener('click', () => setView(true));
+
+        // =========================================================================
+        // ЭКСПОРТ: КОПИРОВАНИЕ, .TXT, .SRT, АРХИВ .ZIP И ОБЩИЙ .TXT
+        // =========================================================================
+        function triggerBlobDownload(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        function sanitizeBaseName(name) {
+            return name.replace(/\.[^/.]+$/, '').replace(/[<>:"/\\|?*\x00-\x1F]/g, '').trim() || 'transcription';
+        }
+
+        copyBtn.addEventListener('click', async () => {
+            const activeItem = fileQueue.find(f => f.id === activeFileId);
+            if (!activeItem || !activeItem.transcript) return;
+            try {
+                await navigator.clipboard.writeText(activeItem.transcript);
+                showToast('Текст скопирован в буфер обмена', 'success');
+            } catch (err) {
+                showToast('Не удалось скопировать текст', 'error');
+            }
+        });
+
+        downloadTxtBtn.addEventListener('click', () => {
+            const activeItem = fileQueue.find(f => f.id === activeFileId);
+            if (!activeItem || !activeItem.transcript) return;
+            const fileName = `${sanitizeBaseName(activeItem.name)}.txt`;
+            const blob = new Blob([activeItem.transcript], { type: 'text/plain;charset=utf-8' });
+            triggerBlobDownload(blob, fileName);
+            showToast(`Скачан файл ${fileName}`, 'success');
+        });
+
+        function formatSrtTime(totalSeconds) {
+            const hrs = String(Math.floor(totalSeconds / 3600)).padStart(2, '0');
+            const mins = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0');
+            const secs = String(Math.floor(totalSeconds % 60)).padStart(2, '0');
+            return `${hrs}:${mins}:${secs},000`;
+        }
+
+        function convertTextToSrt(text) {
+            if (text.includes('-->')) return text;
+
+            const lines = text.split('\n').filter(l => l.trim() !== '');
+            const entries = [];
+            const timeRegex = /^\[?(\d{1,2}:)?(\d{1,3}):(\d{2})\]?\s*(.*)/;
+
+            lines.forEach(line => {
+                const match = line.match(timeRegex);
+                if (match) {
+                    const hrs = match[1] ? parseInt(match[1].replace(':', ''), 10) : 0;
+                    const mins = parseInt(match[2], 10);
+                    const secs = parseInt(match[3], 10);
+                    entries.push({ start: hrs * 3600 + mins * 60 + secs, text: match[4] });
+                } else if (entries.length > 0) {
+                    entries[entries.length - 1].text += '\n' + line;
+                } else {
+                    entries.push({ start: 0, text: line });
+                }
+            });
+
+            return entries.map((entry, idx) => {
+                // Длительность последней реплики оцениваем по длине текста
+                const nextStart = entries[idx + 1] ? entries[idx + 1].start : entry.start + Math.max(5, Math.ceil(entry.text.length / 15));
+                const endSec = Math.max(entry.start + 1, nextStart);
+                return `${idx + 1}\n${formatSrtTime(entry.start)} --> ${formatSrtTime(endSec)}\n${entry.text}\n`;
+            }).join('\n');
+        }
+
+        downloadSrtBtn.addEventListener('click', () => {
+            const activeItem = fileQueue.find(f => f.id === activeFileId);
+            if (!activeItem || !activeItem.transcript) return;
+            const fileName = `${sanitizeBaseName(activeItem.name)}.srt`;
+            const srtContent = convertTextToSrt(activeItem.transcript);
+            const blob = new Blob([srtContent], { type: 'text/plain;charset=utf-8' });
+            triggerBlobDownload(blob, fileName);
+            showToast(`Скачан файл субтитров ${fileName}`, 'success');
+        });
+
+        // Пакетный экспорт в .ZIP
+        downloadZipBtn.addEventListener('click', async () => {
+            const completed = fileQueue.filter(f => f.status === 'done' && f.transcript);
+            if (completed.length === 0) return;
+
+            if (typeof JSZip === 'undefined') {
+                showToast('Библиотека JSZip не загрузилась. Проверьте подключение к интернету.', 'error');
+                return;
+            }
+
+            try {
+                const zip = new JSZip();
+                const usedNames = new Set();
+
+                completed.forEach((item, idx) => {
+                    const prefix = String(idx + 1).padStart(2, '0');
+                    let baseName = `${prefix}. ${sanitizeBaseName(item.name)}`;
+                    let fileName = `${baseName}.txt`;
+                    let counter = 1;
+                    while (usedNames.has(fileName.toLowerCase())) {
+                        fileName = `${baseName}_${counter}.txt`;
+                        counter++;
+                    }
+                    usedNames.add(fileName.toLowerCase());
+                    zip.file(fileName, item.transcript.trim());
+                });
+
+                const zipBlob = await zip.generateAsync({ type: 'blob' });
+                const dateStamp = new Date().toISOString().slice(0, 10);
+                triggerBlobDownload(zipBlob, `transcriptions_${dateStamp}.zip`);
+                showToast(`Архив ZIP (${completed.length} файлов) скачан!`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Ошибка при создании ZIP-архива', 'error');
+            }
+        });
+
+        // Пакетный экспорт в общий .TXT
+        downloadMergedBtn.addEventListener('click', () => {
+            const completed = fileQueue.filter(f => f.status === 'done' && f.transcript);
+            if (completed.length === 0) return;
+
+            const body = completed.map((item, idx) => {
+                return [
+                    `====================================================================`,
+                    `[${idx + 1}/${completed.length}] ${item.name}`,
+                    `====================================================================`,
+                    item.transcript.trim(),
+                    `\n`
+                ].join('\n');
+            }).join('\n');
+
+            const dateStamp = new Date().toISOString().slice(0, 10);
+            const blob = new Blob([body], { type: 'text/plain;charset=utf-8' });
+            triggerBlobDownload(blob, `merged_transcriptions_${dateStamp}.txt`);
+            showToast(`Общий TXT (${completed.length} файлов) скачан!`, 'success');
+        });
+
+        updateUI();
+</script>
+</body>
+</html>

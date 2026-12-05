@@ -1,0 +1,20 @@
+# Системные файлы macOS и Windows
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Редакторы и IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Временные аудио/видеофайлы и тестовые выгрузки
+*.mp3
+*.wav
+*.m4a
+*.ogg
+*.mp4
+*.webm
+*.zip
+*.srt
