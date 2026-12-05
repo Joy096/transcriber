@@ -68,6 +68,7 @@ h1,h2,p{margin:0}
 .item-meta{font-size:12.5px;color:#c9f2dc;display:block;line-height:1.4;overflow-wrap:anywhere}
 .item-meta.done{color:#a8ffcd;font-weight:700}
 .item-meta.warn{color:#ffe27a;font-weight:700}
+.item-meta.done,.item-meta.warn{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px}
 .item-meta.error{color:#ffd5d1;font-weight:700}
 .item-meta.busy{color:var(--sun);font-weight:700}
 .item.active .item-meta{color:var(--muted)}
@@ -75,6 +76,10 @@ h1,h2,p{margin:0}
 .item.active .item-meta.warn{color:#7a5200}
 .item.active .item-meta.error{color:var(--red)}
 .item.active .item-meta.busy{color:var(--blue)}
+.model{display:inline-block;padding:0 7px;border-radius:7px;background:rgba(255,255,255,.16);color:#fff;font-size:11.5px;font-weight:700;white-space:nowrap}
+.model.lite{background:var(--sun);color:#1f1a00}
+.item.active .model{background:var(--mint);color:var(--green-deep)}
+.item.active .model.lite{background:var(--sun);color:#1f1a00}
 .item-fix{padding:0 10px 10px;display:flex}
 .item-fix .btn{flex:1;color:var(--red);border-color:#f0b4af}
 .sum{flex:none;margin-bottom:-4px;padding:0 6px;display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700}
@@ -568,6 +573,7 @@ details#settings .grow{flex:1}
             }
             savedApiKey = val;
             editingKey = false;
+            localStorage.removeItem(DAILY_LIMIT_KEY);
             localStorage.setItem(STORAGE_KEY, savedApiKey);
             applyKeyModeUI();
             updateUI();
@@ -743,9 +749,9 @@ details#settings .grow{flex:1}
 
         let cacheWarningShown = false;
 
-        function saveToTranscriptCache(file, transcript, warning = '') {
+        function saveToTranscriptCache(file, transcript, warning = '', model = '') {
             const cache = loadTranscriptCache();
-            cache[getFileSignature(file)] = { transcript, warning, savedAt: Date.now() };
+            cache[getFileSignature(file)] = { transcript, warning, model, savedAt: Date.now() };
             const keys = Object.keys(cache).sort((a, b) => (cache[a].savedAt || 0) - (cache[b].savedAt || 0));
             while (keys.length > 100) delete cache[keys.shift()];
             // Если память браузера переполнена, удаляем самые старые записи
@@ -800,6 +806,7 @@ details#settings .grow{flex:1}
                     transcript: hasCachedTranscript ? cachedEntry.transcript : '',
                     progress: '',
                     warning: hasCachedTranscript ? (cachedEntry.warning || '') : '',
+                    model: hasCachedTranscript ? (cachedEntry.model || '') : '',
                     edited: false,
                     errorMsg: ''
                 });
@@ -985,7 +992,7 @@ details#settings .grow{flex:1}
 
         function queueStatus(item) {
             if (item.status === 'uploading') return ['busy', item.progress || 'Загрузка...'];
-            if (item.status === 'processing') return ['busy', item.progress || 'Расшифровывается...'];
+            if (item.status === 'processing') return ['busy', item.progress || (item.trying ? `Расшифровывается: ${item.trying}` : 'Расшифровывается...')];
             if (item.status === 'done' && item.notice) return ['warn', 'Прежний текст: повтор не удался'];
             if (item.status === 'done') return item.warning ? ['warn', 'Неполная расшифровка'] : ['done', 'Готово'];
             if (item.status === 'error') return ['error', item.keyError ? 'Не расшифрован: ключ не принят' : `Не расшифрован: ${item.errorMsg}`];
@@ -1020,7 +1027,7 @@ details#settings .grow{flex:1}
                         <button type="button" class="item-main" title="${escapeHtml(item.name)}"${item.id === activeFileId ? ' aria-current="true"' : ''}>
                             <span class="item-name">${escapeHtml(item.name)}</span>
                             <span class="bar${item.status === 'processing' ? ' working' : ''}${item.status === 'uploading' || item.status === 'processing' ? '' : ' hidden'}"><span style="width:${item.percent || 0}%"></span></span>
-                            <span class="item-meta ${kind}">${escapeHtml(text.length > 90 ? `${text.slice(0, 88)}…` : text)}</span>
+                            <span class="item-meta ${kind}">${escapeHtml(text.length > 90 ? `${text.slice(0, 88)}…` : text)}${item.status === 'done' && item.model ? ` <span class="model${item.model.includes('Lite') ? ' lite' : ''}">${escapeHtml(item.model)}</span>` : ''}</span>
                         </button>
                         <button type="button" class="icon-btn remove" aria-label="Убрать из списка: ${escapeHtml(item.name)}">${CLOSE_ICON}</button>
                     </div>
@@ -1047,7 +1054,8 @@ details#settings .grow{flex:1}
         function updateMeta() {
             const item = fileQueue.find(f => f.id === activeFileId);
             const [kind, text] = item ? queueStatus(item) : ['', ''];
-            document.getElementById('file-meta').textContent = kind === 'error' ? 'Не расшифрован' : text;
+            const model = item && item.status === 'done' && item.model ? `, модель ${item.model}` : '';
+            document.getElementById('file-meta').textContent = kind === 'error' ? 'Не расшифрован' : text + model;
         }
 
         function updateUI() {
@@ -1320,6 +1328,32 @@ details#settings .grow{flex:1}
             if (signal) signal.addEventListener('abort', onAbort, { once: true });
         });
 
+        // Модели, у которых кончился дневной лимит: помним до его обновления (полночь по тихоокеанскому времени)
+        const DAILY_LIMIT_KEY = 'ai_transcriber_daily_limit';
+        const modelLabel = (model) => model.replace('gemini-', '').replace('-flash-lite', ' Flash-Lite').replace('-flash', ' Flash');
+
+        function loadSpentModels() {
+            try {
+                const saved = JSON.parse(localStorage.getItem(DAILY_LIMIT_KEY) || '{}');
+                return Object.fromEntries(Object.entries(saved).filter(([, until]) => until > Date.now()));
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function saveSpentModels(spent) {
+            try { localStorage.setItem(DAILY_LIMIT_KEY, JSON.stringify(spent)); } catch (e) {}
+        }
+
+        function nextLimitReset() {
+            const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hourCycle: 'h23', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(new Date());
+            const part = (type) => Number(parts.find(p => p.type === type).value);
+            return Date.now() + (86400 - (part('hour') * 3600 + part('minute') * 60 + part('second'))) * 1000;
+        }
+
+        // Google называет исчерпанную квоту в quotaId, например GenerateRequestsPerDayPerProjectPerModel-FreeTier
+        const isDailyLimit = (body) => (body?.error?.details || []).some(d => (d.violations || []).some(v => /PerDay/i.test(v.quotaId || '')));
+
         class ApiError extends Error {
             constructor(message, status) {
                 super(message);
@@ -1353,13 +1387,15 @@ details#settings .grow{flex:1}
                     continue;
                 }
                 if (response.ok) return response;
-                if (isTransient(response.status) && attempt < maxRetries) {
+                const daily = response.status === 429 && isDailyLimit(await response.clone().json().catch(() => null));
+                if (!daily && isTransient(response.status) && attempt < maxRetries) {
                     await sleep(response.status === 429 ? delay * 4 : delay);
                     delay *= 2;
                     continue;
                 }
                 const data = await response.json().catch(() => ({}));
-                const error = new ApiError(describeApiError(response.status, data.error?.message), response.status);
+                const error = new ApiError(daily ? 'Дневной лимит запросов Google исчерпан (429).' : describeApiError(response.status, data.error?.message), response.status);
+                error.daily = daily;
                 error.keyError = isKeyProblem(response.status, data.error?.message);
                 throw error;
             }
@@ -1444,7 +1480,7 @@ details#settings .grow{flex:1}
         }
 
         // Один запрос расшифровки с переходом на запасные модели
-        async function requestTranscript(apiKey, mediaPart, promptText) {
+        async function requestTranscript(apiKey, mediaPart, promptText, onModel) {
             const payload = {
                 systemInstruction: {
                     parts: [{
@@ -1457,8 +1493,12 @@ details#settings .grow{flex:1}
             const body = JSON.stringify(payload);
 
             let lastError = null;
-            for (const model of MODELS) {
+            const spent = loadSpentModels();
+            const fresh = MODELS.filter(m => !spent[m]);
+            // Если исчерпаны все, всё равно пробуем: отказ приходит сразу, а лимит мог уже обновиться
+            for (const model of fresh.length ? fresh : MODELS) {
                 try {
+                    onModel(modelLabel(model));
                     const response = await apiFetch(`${API_ROOT}/v1beta/models/${model}:generateContent`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
@@ -1472,14 +1512,24 @@ details#settings .grow{flex:1}
                         .join('')
                         .trim();
                     const finishReason = candidate?.finishReason || data?.promptFeedback?.blockReason || 'EMPTY';
-                    if (text) return { text, finishReason };
+                    if (text) {
+                        const now = loadSpentModels();
+                        if (now[model]) { delete now[model]; saveSpentModels(now); }
+                        return { text, finishReason, model: modelLabel(model) };
+                    }
                     lastError = new Error(`Модель ${model} вернула пустой ответ (причина: ${finishReason}).`);
                 } catch (e) {
+                    if (e.daily) saveSpentModels({ ...loadSpentModels(), [model]: nextLimitReset() });
                     // Следующую модель пробуем, если эта перегружена, исчерпала лимит или недоступна
                     const tryNext = isTransient(e.status) || e.status === 404 || (e.status === 400 && /thinking/i.test(e.message));
                     if (!tryNext) throw e;
                     lastError = e;
                 }
+            }
+            const after = loadSpentModels();
+            if (lastError?.daily && MODELS.every(m => after[m])) {
+                const time = new Date(Math.min(...MODELS.map(m => after[m]))).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+                throw new ApiError(`Дневной лимит Google исчерпан на всех моделях. Обновится около ${time}.`, 429);
             }
             throw lastError || new Error('Нейросеть вернула пустой ответ.');
         }
@@ -1490,9 +1540,11 @@ details#settings .grow{flex:1}
         };
 
         // Полная расшифровка: если ответ упёрся в лимит длины, запрашиваем продолжение
-        async function transcribeMedia(apiKey, mediaPart, onProgress) {
+        async function transcribeMedia(apiKey, mediaPart, onProgress, onModel) {
             const prompt = buildPrompt();
-            let result = await requestTranscript(apiKey, mediaPart, prompt);
+            let result = await requestTranscript(apiKey, mediaPart, prompt, onModel);
+            const used = [result.model];
+            const finish = (warning) => ({ transcript: lines.join('\n'), warning, model: [...new Set(used)].join(' + ') });
             let lines = normalizeTranscript(result.text).split('\n');
             let continuations = 0;
             let lastResume = -1;
@@ -1504,7 +1556,7 @@ details#settings .grow{flex:1}
                 while (cut >= 0 && lineSeconds(lines[cut]) === null) cut--;
                 const resume = cut > 0 ? lineSeconds(lines[cut]) : null;
                 if (resume === null || resume <= lastResume || continuations >= MAX_CONTINUATIONS) {
-                    return { transcript: lines.join('\n'), warning: incomplete };
+                    return finish(incomplete);
                 }
                 lastResume = resume;
                 continuations++;
@@ -1512,19 +1564,20 @@ details#settings .grow{flex:1}
                 onProgress(`Длинная запись: получаем продолжение с ${stamp}`);
                 try {
                     result = await requestTranscript(apiKey, mediaPart,
-                        `${prompt}\n\nВАЖНО: начало записи уже расшифровано. Расшифруй только часть начиная с таймкода ${stamp} и до самого конца записи.`);
+                        `${prompt}\n\nВАЖНО: начало записи уже расшифровано. Расшифруй только часть начиная с таймкода ${stamp} и до самого конца записи.`, onModel);
                 } catch (e) {
                     throwIfCancelled();
-                    return { transcript: lines.join('\n'), warning: `${incomplete} (${e.message})` };
+                    return finish(`${incomplete} (${e.message})`);
                 }
                 const next = normalizeTranscript(result.text).split('\n');
                 const first = next.findIndex(l => { const t = lineSeconds(l); return t !== null && t >= resume; });
-                if (first === -1) return { transcript: lines.join('\n'), warning: incomplete };
+                if (first === -1) return finish(incomplete);
                 lines = lines.slice(0, cut).concat(next.slice(first));
+                used.push(result.model);
             }
 
             const warning = result.finishReason === 'STOP' ? '' : `Расшифровка может быть неполной (причина остановки: ${result.finishReason}).`;
-            return { transcript: lines.join('\n'), warning };
+            return finish(warning);
         }
 
         // Обработка одного файла из очереди
@@ -1551,6 +1604,7 @@ details#settings .grow{flex:1}
                 item.errorMsg = '';
                 item.keyError = false;
                 item.progress = '';
+                item.trying = '';
                 item.percent = 0;
                 if (item.file.size > MAX_FILE_BYTES) throw new Error('Файл больше 2 ГБ: это предел Gemini File API.');
 
@@ -1571,14 +1625,16 @@ details#settings .grow{flex:1}
                 item.progress = '';
                 updateUI();
 
-                const { transcript, warning } = await transcribeMedia(apiKey, mediaPart, onProgress);
+                const onModel = (label) => { item.trying = label; updateUI(); };
+                const { transcript, warning, model } = await transcribeMedia(apiKey, mediaPart, onProgress, onModel);
                 if (!transcript.trim()) throw new Error('Нейросеть не вернула текст расшифровки.');
 
                 item.transcript = transcript;
+                item.model = model;
                 item.warning = warning;
                 item.edited = false;
                 item.status = 'done';
-                saveToTranscriptCache(item.file, transcript, warning);
+                saveToTranscriptCache(item.file, transcript, warning, model);
                 return true;
             } catch (err) {
                 const cancelled = isCancelled();
@@ -1777,7 +1833,7 @@ details#settings .grow{flex:1}
             if (activeItem) {
                 activeItem.transcript = rawOutput.value;
                 activeItem.edited = true;
-                saveToTranscriptCache(activeItem.file, activeItem.transcript, activeItem.warning);
+                saveToTranscriptCache(activeItem.file, activeItem.transcript, activeItem.warning, activeItem.model);
                 renderInteractiveOutput(activeItem.transcript);
                 refreshPlayer();
             }
