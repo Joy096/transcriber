@@ -83,15 +83,20 @@ details#settings summary{min-height:44px;display:flex;align-items:center;gap:10p
 details#settings summary::-webkit-details-marker{display:none}
 details#settings summary .chev{transition:transform .2s}
 details#settings[open] summary .chev{transform:rotate(180deg)}
-#settings-summary{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details#settings .grow{flex:1}
 .settings-body{max-height:44vh;overflow-y:auto;padding:4px 12px 12px;display:flex;flex-direction:column;gap:10px}
 .label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700}
 .field{width:100%;min-width:0;min-height:44px;border-radius:12px;border:2px solid var(--line);background:#fff;color:var(--ink);padding:0 12px;font-weight:500}
 .row{display:flex;gap:8px;align-items:center}
-.saved{flex-wrap:wrap;font-weight:600;font-size:13px}
-.saved>span:first-child{flex:1 0 100%}
-.saved code{font-size:12px}
-.saved .btn{flex:1}
+.key-pill{flex:none;display:flex;align-items:center;gap:8px;padding:4px 8px 4px 12px;border-radius:14px;background:var(--green-dark);font-weight:700;font-size:13px}
+.key-pill span{flex:1;min-width:0}
+.key-pill .icon-btn{color:#fff}
+.key-pill .icon-btn:hover{background:var(--green-deep)}
+#side-key-slot:not(:has(>:not(.hidden))){display:none}
+.list-tools{flex:none;display:flex;gap:8px}
+.list-tools .btn{flex:1 1 0;min-width:0;padding:4px 8px;font-size:12.5px;line-height:1.25;white-space:normal;text-align:center}
+.side-scroll{scrollbar-color:rgba(255,255,255,.45) transparent;scrollbar-width:thin}
+#start-add-btn{display:none}
 .key-box{display:flex;flex-direction:column;gap:8px}
 .key-box .row .field{flex:1}
 .key-box small{font-size:12.5px;line-height:1.5}
@@ -185,7 +190,6 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
 .player-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .pbtn{flex:none;min-width:56px;min-height:44px;padding:0 12px;border-radius:12px;border:2px solid #7fd6a9;background:none;color:#fff;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
 .pbtn:hover{border-color:#fff}
-.pbtn[aria-pressed="true"]{background:var(--sun);border-color:var(--sun);color:#1f1a00}
 .play{width:56px;height:56px;border-radius:50%;border:0;background:var(--sun);display:flex;align-items:center;justify-content:center;flex:none}
 .play:hover{background:var(--sun-dark)}
 .track-line{position:relative;flex:1 1 200px;min-width:0;height:44px}
@@ -211,6 +215,8 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
 @media (hover:none),(max-width:860px){.keys{display:none}}
 @media (max-width:860px){
  .app{display:flex;flex-direction:column}
+ .on-wide{display:none}
+ #start-add-btn{display:inline-flex}
  .side{display:none;position:fixed;inset:0;z-index:40;padding:12px 12px 14px}
  body.files-open .side{display:flex}
  #close-files-btn{display:inline-flex}
@@ -249,7 +255,6 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
  .track-line{order:-1;flex:1 0 100%}
  .time{order:-1;flex:1 0 100%;order:5;text-align:center}
  .pbtn{min-width:50px;padding:0 9px}
- #repeat-label{display:none}
 }
 @media (min-width:600px) and (max-width:860px){
  .head{flex-wrap:nowrap}
@@ -262,15 +267,21 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
  .player video{max-height:20vh}
 }
 @media (min-width:600px) and (max-width:860px) and (max-height:500px){
- body.files-open .side{display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto auto auto minmax(0,1fr);gap:8px 14px}
+ body.files-open .side{display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto auto auto minmax(0,1fr) auto;gap:8px 14px}
+ .side .list-tools{grid-column:1;grid-row:5}
  .side .brand{grid-column:1/-1;grid-row:1}
- #side-key-slot{grid-column:1;grid-row:2}
+ #side-key-slot,.side .key-pill{grid-column:1;grid-row:2}
  .side .drop{grid-column:1;grid-row:3}
  .side-scroll{grid-column:1;grid-row:4}
- .side .controls{grid-column:2;grid-row:2/5;border:0;padding:0;overflow-y:auto}
+ .side .controls{grid-column:2;grid-row:2/6;border:0;padding:0;overflow-y:auto}
  .settings-body{max-height:none}
  .menu{max-height:calc(100dvh - 76px)}
  .player{padding-top:8px;padding-bottom:8px}
+}
+@media (min-width:861px) and (max-height:700px){
+ .side{gap:8px;padding-top:12px}
+ .side .drop{min-height:46px;padding:6px 12px}
+ .controls{gap:8px;padding-top:8px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}.spinner{animation-duration:3s}}
 </style>
@@ -286,6 +297,12 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
       <button type="button" id="close-files-btn" class="icon-btn" aria-label="Закрыть список файлов"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
 
+    <div id="api-key-saved-pill" class="key-pill hidden">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      <span>Ключ подключён</span>
+      <button type="button" id="edit-key-btn" class="icon-btn" aria-label="Изменить ключ" title="Изменить ключ"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16v4zM13.5 6.5l4 4"/></svg></button>
+      <button type="button" id="remove-key-btn" class="icon-btn" aria-label="Удалить ключ" title="Удалить ключ"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
+    </div>
     <div id="side-key-slot"></div>
 
     <input type="file" id="file-input" class="hidden" multiple accept=".mp3,.wav,.m4a,.ogg,.mp4,.webm,audio/*,video/*">
@@ -300,11 +317,16 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
       </div>
     </div>
 
+    <div id="list-tools" class="list-tools hidden">
+      <button type="button" id="clear-all-btn" class="btn btn-ghost">Очистить список</button>
+      <button type="button" id="clear-cache-btn" class="btn btn-ghost">Забыть сохранённые тексты</button>
+    </div>
+
     <div class="controls">
       <details id="settings">
         <summary>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
-          <span id="settings-summary">Настройки</span>
+          <span class="grow">Настройки</span>
           <svg class="chev" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
         </summary>
         <div class="settings-body">
@@ -322,13 +344,6 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
               <option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option>
             </select>
           </label>
-          <div id="api-key-saved-pill" class="row saved hidden">
-            <span>Ключ подключён <code id="api-key-masked"></code></span>
-            <button type="button" id="edit-key-btn" class="btn">Изменить</button>
-            <button type="button" id="remove-key-btn" class="btn btn-red">Удалить</button>
-          </div>
-          <button type="button" id="clear-all-btn" class="btn btn-ghost">Очистить список</button>
-          <button type="button" id="clear-cache-btn" class="btn btn-ghost">Забыть сохранённые тексты</button>
         </div>
       </details>
       <div id="batch-progress-box" class="label hidden">
@@ -385,9 +400,10 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
                   <small id="key-hint">Хранится только в этом браузере. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Где взять ключ</a></small>
                 </div>
               </div>
-              <p id="start-key-done" class="hidden">Ключ подключён. Изменить его можно в настройках.</p>
+              <p id="start-key-done" class="hidden">Ключ подключён.</p>
             </div></li>
             <li class="step"><span class="num">2</span><div class="step-body"><h3>Добавьте запись</h3>
+              <p class="on-wide">Нажмите «Добавить аудио или видео» слева или перетащите файл в окно.</p>
               <button type="button" id="start-add-btn" class="btn">Выбрать аудио или видео</button>
               <p>До 2 ГБ, можно несколько файлов. Запись с YouTube сначала сохраните на устройство: ссылки приложение не принимает.</p>
             </div></li>
@@ -439,7 +455,6 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
         <div class="track-line" id="track-line"><span class="rail"></span><span class="fill" id="track-fill"></span><span id="track-marks"></span><span class="thumb" id="track-thumb"></span><input type="range" id="seek-bar" min="0" max="1000" value="0" aria-label="Позиция в записи"></div>
         <span class="time" id="time-label">00:00 / 00:00</span>
         <button type="button" id="speed-btn" class="pbtn" aria-label="Скорость воспроизведения">1×</button>
-        <button type="button" id="repeat-btn" class="pbtn" aria-pressed="false" aria-label="Повторять фразу"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11V9a3 3 0 013-3h12M16 3l3 3-3 3M20 13v2a3 3 0 01-3 3H5M8 21l-3-3 3-3"/></svg><span id="repeat-label">Повторять фразу</span></button>
       </div>
       <div class="keys">Пробел - пауза. Стрелки влево и вправо - на 5 секунд.</div>
     </div>
@@ -477,26 +492,19 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
         const apiKeyEditor = document.getElementById('api-key-editor');
         const saveKeyBtn = document.getElementById('save-key-btn');
         const apiKeySavedPill = document.getElementById('api-key-saved-pill');
-        const apiKeyMasked = document.getElementById('api-key-masked');
         const editKeyBtn = document.getElementById('edit-key-btn');
         const removeKeyBtn = document.getElementById('remove-key-btn');
 
         const STORAGE_KEY = 'ai_transcriber_gemini_api_key';
         let savedApiKey = (localStorage.getItem(STORAGE_KEY) || '').trim();
 
-        function maskApiKey(key) {
-            if (key.length <= 10) return '••••••';
-            return `${key.slice(0, 4)}…${key.slice(-4)}`;
-        }
-
         let editingKey = false;
 
         function applyKeyModeUI() {
             const hasKey = savedApiKey.length > 10;
             apiKeyEditor.classList.toggle('hidden', hasKey && !editingKey);
-            apiKeySavedPill.classList.toggle('hidden', !hasKey);
+            apiKeySavedPill.classList.toggle('hidden', !hasKey || editingKey);
             document.getElementById('start-key-done').classList.toggle('hidden', !hasKey || editingKey);
-            if (hasKey) apiKeyMasked.textContent = maskApiKey(savedApiKey);
             if (!editingKey) apiKeyInput.value = '';
         }
 
@@ -510,6 +518,7 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
             editingKey = true;
             applyKeyModeUI();
             if (fileQueue.length) openFiles();
+            else closeFiles();
             apiKeyInput.value = savedApiKey;
             apiKeyInput.focus();
             apiKeyInput.select();
@@ -831,7 +840,6 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
             fileInput.value = '';
             loadPlayerForActiveFile();
             batchProgressBox.classList.add('hidden');
-            document.getElementById('settings').open = false;
             updateUI();
             closeFiles();
             showUndo('Список файлов очищен', () => {
@@ -848,10 +856,8 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
         const seekBar = document.getElementById('seek-bar');
         const timeLabel = document.getElementById('time-label');
         const speedBtn = document.getElementById('speed-btn');
-        const repeatBtn = document.getElementById('repeat-btn');
         const trackMarks = document.getElementById('track-marks');
         let playerItemId = null;
-        let repeatPhrase = null; // { start, end } повторяемой фразы
         let marksKey = '';
 
         const currentPlayer = () => {
@@ -866,15 +872,6 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
         };
 
         const phraseStarts = () => Array.from(interactiveOutput.querySelectorAll('[data-time]'), p => Number(p.dataset.time));
-
-        function phraseAt(time) {
-            const starts = phraseStarts();
-            let i = -1;
-            starts.forEach((s, n) => { if (s <= time + 0.3) i = n; });
-            if (i === -1) return null;
-            const later = starts.slice(i + 1).find(s => s > starts[i]);
-            return { start: starts[i], end: later === undefined ? Infinity : later };
-        }
 
         // Отметки на полосе показывают, где начинается каждая фраза
         function drawMarks(duration) {
@@ -896,7 +893,6 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
         function refreshPlayer() {
             const player = currentPlayer();
             const duration = Number.isFinite(player.duration) ? player.duration : 0;
-            if (repeatPhrase && !player.paused && player.currentTime >= repeatPhrase.end - 0.05) player.currentTime = repeatPhrase.start;
             const share = duration ? player.currentTime / duration : 0;
             seekBar.value = Math.round(share * 1000);
             document.getElementById('track-fill').style.width = `${share * 100}%`;
@@ -905,12 +901,6 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
             timeLabel.textContent = `${clock(player.currentTime)} / ${clock(duration)}`;
             playIcon.setAttribute('d', player.paused ? 'M7 4l13 8-13 8z' : 'M7 5h4v14H7zM13 5h4v14h-4z');
             playBtn.setAttribute('aria-label', player.paused ? 'Воспроизвести' : 'Пауза');
-            const item = fileQueue.find(f => f.id === playerItemId);
-            if (item && duration && item.duration !== duration) {
-                item.duration = duration;
-                updateMeta();
-                renderQueueList();
-            }
             highlightParagraph();
         }
 
@@ -942,26 +932,14 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
             if (!player.getAttribute('src')) return;
             const max = Number.isFinite(player.duration) ? player.duration : Infinity;
             const time = Math.min(Math.max(0, seconds), max);
-            if (repeatPhrase) repeatPhrase = phraseAt(time) || repeatPhrase;
             player.currentTime = time;
             refreshPlayer();
-        }
-
-        function setRepeat(on) {
-            repeatPhrase = on ? phraseAt(currentPlayer().currentTime) || phraseAt(Infinity) : null;
-            if (on && !repeatPhrase) showToast('Повтор работает, когда есть расшифровка с таймкодами', 'info');
-            repeatBtn.setAttribute('aria-pressed', String(Boolean(repeatPhrase)));
         }
 
         playBtn.addEventListener('click', togglePlay);
         videoPlayer.addEventListener('click', togglePlay);
         [audioPlayer, videoPlayer].forEach(player => {
             ['timeupdate', 'play', 'pause', 'loadedmetadata', 'emptied'].forEach(evt => player.addEventListener(evt, refreshPlayer));
-            player.addEventListener('ended', () => {
-                if (!repeatPhrase) return;
-                player.currentTime = repeatPhrase.start;
-                player.play().catch(() => {});
-            });
         });
         seekBar.addEventListener('input', () => {
             const player = currentPlayer();
@@ -969,7 +947,6 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
         });
         document.getElementById('back-btn').addEventListener('click', () => jumpTo(currentPlayer().currentTime - 5));
         document.getElementById('fwd-btn').addEventListener('click', () => jumpTo(currentPlayer().currentTime + 5));
-        repeatBtn.addEventListener('click', () => setRepeat(!repeatPhrase));
         speedBtn.addEventListener('click', () => {
             const speeds = [1, 1.25, 1.5, 0.75];
             const next = speeds[(speeds.indexOf(currentPlayer().playbackRate) + 1) % speeds.length];
@@ -995,8 +972,6 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
             if (item && item.id === playerItemId) return;
             [audioPlayer, videoPlayer].forEach(p => { p.pause(); p.removeAttribute('src'); p.load(); });
             playerItemId = item ? item.id : null;
-            repeatPhrase = null;
-            repeatBtn.setAttribute('aria-pressed', 'false');
             playerContainer.classList.toggle('hidden', !item);
             videoPlayer.classList.toggle('hidden', !item || !item.isVideo);
             if (!item) return;
@@ -1005,11 +980,10 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
         }
 
         function queueStatus(item) {
-            const length = item.duration ? `, ${clock(item.duration)}` : '';
             if (item.status === 'uploading') return ['busy', item.progress || 'Загрузка...'];
             if (item.status === 'processing') return ['busy', item.progress || 'Расшифровывается...'];
             if (item.status === 'done' && item.notice) return ['warn', 'Прежний текст: повтор не удался'];
-            if (item.status === 'done') return item.warning ? ['warn', `Неполная расшифровка${length}`] : ['done', `Готово${length}`];
+            if (item.status === 'done') return item.warning ? ['warn', 'Неполная расшифровка'] : ['done', 'Готово'];
             if (item.status === 'error') return ['error', item.keyError ? 'Не расшифрован: ключ не принят' : `Не расшифрован: ${item.errorMsg}`];
             return ['', `Ожидает, ${formatBytes(item.size)}`];
         }
@@ -1056,15 +1030,9 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
             document.getElementById('file-meta').textContent = kind === 'error' ? 'Не расшифрован' : text;
         }
 
-        function updateSettingsSummary() {
-            const option = targetLangSelect.selectedOptions[0];
-            document.getElementById('settings-summary').textContent = targetLangSelect.value ? `Перевод: ${option.textContent}` : 'Настройки, без перевода';
-        }
-
         function updateUI() {
             placeKeyEditor();
             renderQueueList();
-            updateSettingsSummary();
 
             const hasFiles = fileQueue.length > 0;
             const activeItem = fileQueue.find(f => f.id === activeFileId);
@@ -1075,14 +1043,18 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
             transcribeSingleBtn.disabled = !activeItem || isProcessingBatch;
             transcribeSingleBtn.classList.toggle('hidden', isProcessingBatch || !activeItem || (fileQueue.length < 2 && activeItem.status !== 'done'));
             transcribeSingleBtn.textContent = activeItem && activeItem.status === 'done' ? 'Расшифровать выбранный заново' : 'Только выбранный файл';
-            clearAllBtn.disabled = isProcessingBatch || !hasFiles;
+            const hasCache = Boolean(localStorage.getItem(TRANSCRIPT_CACHE_KEY));
+            clearAllBtn.disabled = isProcessingBatch;
+            clearAllBtn.classList.toggle('hidden', !hasFiles);
+            clearCacheBtn.classList.toggle('hidden', !hasCache);
+            document.getElementById('list-tools').classList.toggle('hidden', !hasFiles && !hasCache);
             document.getElementById('cancel-btn').classList.toggle('hidden', !isProcessingBatch);
-            transcribeBtn.classList.toggle('hidden', isProcessingBatch);
+            transcribeBtn.classList.toggle('hidden', isProcessingBatch || (hasFiles && !waiting.length));
 
             transcribeBtnText.textContent = waiting.length > 1 ? `Расшифровать файлы: ${waiting.length}` : 'Расшифровать';
             document.getElementById('run-hint').textContent = isProcessingBatch ? ''
                 : !hasFiles ? 'Сначала добавьте файл.'
-                : !waiting.length ? 'Все файлы расшифрованы.'
+                : !waiting.length ? ''
                 : !savedApiKey ? 'Понадобится ключ Gemini.' : '';
 
             fileTitle.textContent = activeItem ? activeItem.name : 'Транскрибатор';
@@ -1218,9 +1190,11 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
             const backup = localStorage.getItem(TRANSCRIPT_CACHE_KEY);
             if (!backup) return showToast('Сохранённых текстов нет', 'info');
             localStorage.removeItem(TRANSCRIPT_CACHE_KEY);
+            updateUI();
             showUndo('Сохранённые тексты удалены из памяти браузера', () => {
                 try { localStorage.setItem(TRANSCRIPT_CACHE_KEY, JSON.stringify({ ...JSON.parse(backup), ...loadTranscriptCache() })); }
                 catch (e) { showToast('Не удалось вернуть: память браузера переполнена', 'error'); }
+                updateUI();
             });
         });
 
@@ -1679,7 +1653,7 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
             const wasCancelled = isCancelled();
             batchAbort = null;
             isProcessingBatch = false;
-            if (wasCancelled) batchProgressBox.classList.add('hidden');
+            batchProgressBox.classList.add('hidden');
             updateUI();
 
             if (wasCancelled) {
@@ -1727,7 +1701,6 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
             const player = currentPlayer();
             if (!player.getAttribute('src')) return;
             jumpTo(seconds);
-            if (repeatPhrase) repeatPhrase = phraseAt(seconds);
             player.play().catch(() => {});
         }
 
@@ -1791,8 +1764,6 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
                     else para.querySelector('.col-orig').appendChild(make('div', 'orig', line));
                 });
                 viewBox.classList.toggle('single', !translated);
-                if (repeatPhrase) repeatPhrase = phraseAt(currentPlayer().currentTime);
-                repeatBtn.setAttribute('aria-pressed', String(Boolean(repeatPhrase)));
             }
             highlightParagraph();
         }
