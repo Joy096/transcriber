@@ -44,4 +44,4 @@
 
 ## ⚙️ Модели
 
-Режим «Авто» задаётся константой `MODELS` в `index.html`: сначала `gemini-4-hydrogen`, затем запасные `gemini-3.8-flash` и `gemini-3.6-flash` (Lite в автоматику не входит, но выбирается вручную).
+Порядок моделей задаётся константой `MODELS` в `index.html`: сначала `gemini-4-hydrogen`, затем запасные `gemini-3.8-flash` и `gemini-3.6-flash`.
