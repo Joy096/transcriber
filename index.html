@@ -384,6 +384,13 @@ details#settings .grow{flex:1}
               <option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option>
             </select>
           </label>
+          <label class="label hidden" id="compress-label" for="compress-select">Сжатие для Groq
+            <select id="compress-select" class="field">
+              <option value="auto">Только файлы больше 24 МБ</option>
+              <option value="always">Всегда (mp3, 64 кбит/с)</option>
+              <option value="never">Никогда, отправлять как есть</option>
+            </select>
+          </label>
         </div>
       </details>
       <div class="run-row">
@@ -529,6 +536,7 @@ details#settings .grow{flex:1}
         const videoPlayer = document.getElementById('video-player');
 
         const concurrencySelect = document.getElementById('concurrency-select');
+        const compressSelect = document.getElementById('compress-select');
 
         const apiKeyInput = document.getElementById('api-key-input');
         const apiKeyEditor = document.getElementById('api-key-editor');
@@ -627,6 +635,7 @@ details#settings .grow{flex:1}
             }
             provider = name;
             localStorage.setItem(PROVIDER_KEY, name);
+            applyProviderOptions();
             savedApiKey = keyOf(name);
             editingKey = !savedApiKey;
             applyKeyModeUI();
@@ -1279,10 +1288,24 @@ details#settings .grow{flex:1}
 
         const SETTINGS_KEY = 'ai_transcriber_settings';
 
+        // Сколько файлов можно слать одновременно: у Gemini до 5, у Groq до 20 (его лимит 20 запросов в минуту)
+        const MAX_PARALLEL = { gemini: 5, groq: 20 };
+        const concurrencyByProvider = { gemini: '3', groq: '3' };
+
+        function applyProviderOptions() {
+            const max = MAX_PARALLEL[provider];
+            concurrencySelect.textContent = '';
+            for (let n = 1; n <= max; n++) concurrencySelect.add(new Option(n, n));
+            concurrencySelect.value = String(Math.min(Number(concurrencyByProvider[provider]) || 3, max));
+            document.getElementById('compress-label').classList.toggle('hidden', provider !== 'groq');
+        }
+
         function saveSettings() {
             localStorage.setItem(SETTINGS_KEY, JSON.stringify({
                 targetLang: targetLangSelect.value,
-                concurrency: concurrencySelect.value,
+                concurrency: concurrencyByProvider.gemini,
+                concurrencyGroq: concurrencyByProvider.groq,
+                compress: compressSelect.value,
                 hideTranslation: translationHidden
             }));
         }
@@ -1291,13 +1314,17 @@ details#settings .grow{flex:1}
             try {
                 const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
                 if (saved.translate !== false && saved.targetLang) targetLangSelect.value = saved.targetLang;
-                if (saved.concurrency) concurrencySelect.value = saved.concurrency;
+                if (saved.concurrency) concurrencyByProvider.gemini = saved.concurrency;
+                if (saved.concurrencyGroq) concurrencyByProvider.groq = saved.concurrencyGroq;
+                if (['auto', 'always', 'never'].includes(saved.compress)) compressSelect.value = saved.compress;
                 if (saved.hideTranslation) setTranslationHidden(true);
             } catch (e) {}
         })();
 
         targetLangSelect.addEventListener('change', () => { saveSettings(); updateUI(); });
-        concurrencySelect.addEventListener('change', saveSettings);
+        concurrencySelect.addEventListener('change', () => { concurrencyByProvider[provider] = concurrencySelect.value; saveSettings(); });
+        compressSelect.addEventListener('change', saveSettings);
+        applyProviderOptions();
 
         // Построение промпта для Gemini (простой и надёжный режим: только таймкоды)
         function buildPrompt(duration) {
@@ -1436,7 +1463,8 @@ details#settings .grow{flex:1}
 
         function describeApiError(status, detail) {
             const { server, name } = PROVIDERS[provider];
-            if (status === 429) return `Превышен лимит запросов ${server} (429). Подождите минуту или поставьте в настройках «Файлов одновременно: 1».`;
+            if (status === 413) return `Файл слишком большой для ${server} (413): на бесплатном тарифе до 25 МБ. Включите сжатие в настройках.`;
+            if (status === 429) return `Превышен лимит запросов ${server} (429). Подождите минуту или уменьшите «Файлов одновременно» в настройках.`;
             if (isKeyProblem(status, detail)) return `${server} не принял ключ (${status}). Проверьте, что он скопирован полностью, не отозван и подходит для ${name}.`;
             if (status >= 500) return `Сервер ${server} временно перегружен (${status}). Попробуйте позже.`;
             return detail ? `${server} вернул ошибку ${status}: ${detail}` : `Ошибка ${server}: ${status}`;
@@ -1804,8 +1832,10 @@ details#settings .grow{flex:1}
 
         async function transcribeGroq(item, apiKey, onProgress, onModel) {
             const file = item.file;
+            const mode = compressSelect.value;
             let parts;
-            if (file.size <= GROQ_MAX_BYTES && GROQ_NATIVE_EXT.test(file.name)) {
+            const sendAsIs = mode === 'never' || (mode === 'auto' && file.size <= GROQ_MAX_BYTES && GROQ_NATIVE_EXT.test(file.name));
+            if (sendAsIs) {
                 parts = [{ blob: file, name: file.name, offset: 0 }];
             } else {
                 item.status = 'uploading';
