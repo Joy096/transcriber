@@ -196,7 +196,6 @@ details#settings .grow{flex:1}
 .step .btn{align-self:flex-start;white-space:normal}
 .step .key-box .row .btn{align-self:auto}
 
-.mini-btn{align-self:flex-start;min-height:0;padding:7px 12px;font-size:13px}
 .caption{margin:0 22px 8px;font-size:13px;font-weight:700;color:var(--muted)}
 .note{margin:0 22px 8px;padding:10px 14px;border-radius:14px;background:var(--warn-bg);border:2px solid var(--warn-line);color:var(--warn-ink);font-size:13.5px;line-height:1.5;display:flex;flex-wrap:wrap;align-items:center;gap:10px;max-height:34vh;overflow-y:auto}
 #warning-text{flex:1 1 240px;overflow-wrap:anywhere}
@@ -388,12 +387,6 @@ details#settings .grow{flex:1}
               <option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option>
             </select>
           </label>
-          <label class="label" for="model-select">Модель
-            <select id="model-select" class="field"></select>
-            <input type="text" id="model-custom" class="field hidden" placeholder="Название модели, например gemini-3.8-flash" autocomplete="off" spellcheck="false" aria-label="Название модели">
-            <small id="model-hint"></small>
-          </label>
-          <button type="button" id="models-refresh-btn" class="btn mini-btn hidden">Загрузить список моделей из аккаунта</button>
           <label class="label hidden" id="compress-label" for="compress-select">Сжатие для Groq
             <select id="compress-select" class="field">
               <option value="auto">Только файлы больше 24 МБ</option>
@@ -548,9 +541,6 @@ details#settings .grow{flex:1}
 
         const concurrencySelect = document.getElementById('concurrency-select');
         const compressSelect = document.getElementById('compress-select');
-        const modelSelect = document.getElementById('model-select');
-        const modelCustom = document.getElementById('model-custom');
-        const modelsRefreshBtn = document.getElementById('models-refresh-btn');
 
         const apiKeyInput = document.getElementById('api-key-input');
         const apiKeyEditor = document.getElementById('api-key-editor');
@@ -571,7 +561,6 @@ details#settings .grow{flex:1}
         let editingKey = false;
 
         function applyKeyModeUI() {
-            if (typeof updateModelsBtn === 'function') updateModelsBtn();
             const info = PROVIDERS[provider];
             document.querySelectorAll('#provider-seg button').forEach(b => {
                 const on = b.dataset.provider === provider;
@@ -1320,57 +1309,8 @@ details#settings .grow{flex:1}
         const MAX_PARALLEL = { gemini: 5, groq: 20 };
         const concurrencyByProvider = { gemini: '2', groq: '3' };
 
-        // Выбор модели: 'auto' (по очереди, если у одной кончился лимит), конкретная или своё название
-        const modelChoice = { gemini: { choice: 'auto', custom: '' }, groq: { choice: 'auto', custom: '' } };
-        // Список для режима «Авто» (по очереди) и список для ручного выбора
-        const modelList = () => (provider === 'groq' ? GROQ_MODELS : MODELS);
-        const selectableModels = () => (provider === 'groq' ? GROQ_MODELS : [...GEMINI_GROUPS.flatMap(g => g[1]), ...extraModels]);
-
-        function chosenModels() {
-            const { choice, custom } = modelChoice[provider];
-            const list = modelList();
-            if (choice === 'custom' && provider === 'groq') {
-                const name = custom.trim().replace(/^models\//, '');
-                return /^[\w.-]+$/.test(name) ? [name] : list;
-            }
-            return selectableModels().includes(choice) ? [choice] : list;
-        }
-
-        // Выбрана специальная модель для речи: у неё свой формат запроса и ответа
-        const isSpeechModelChosen = () => provider === 'gemini' && chosenModels().length === 1 && chosenModels()[0] === TRANSCRIBE_MODEL;
-
-        function updateModelsBtn() {
-            modelsRefreshBtn.classList.toggle('hidden', provider !== 'gemini' || !savedApiKey);
-        }
-
-        function applyModelOptions() {
-            const { choice, custom } = modelChoice[provider];
-            modelSelect.textContent = '';
-            modelSelect.add(new Option('Авто: по очереди, если лимит кончился', 'auto'));
-            if (provider === 'groq') {
-                for (const model of GROQ_MODELS) modelSelect.add(new Option(modelLabel(model), model));
-                modelSelect.add(new Option('Другая: ввести название', 'custom'));
-            } else {
-                const addGroup = (title, models) => {
-                    if (!models.length) return;
-                    const group = document.createElement('optgroup');
-                    group.label = title;
-                    for (const model of models) group.appendChild(new Option(modelLabel(model), model));
-                    modelSelect.appendChild(group);
-                };
-                for (const [title, models] of GEMINI_GROUPS) addGroup(title, models);
-                addGroup('Из вашего аккаунта', extraModels);
-            }
-            modelSelect.value = [...modelSelect.options].some(o => o.value === choice) ? choice : 'auto';
-            modelCustom.value = custom;
-            modelCustom.classList.toggle('hidden', provider !== 'groq' || modelSelect.value !== 'custom');
-            document.getElementById('model-hint').textContent = modelSelect.value === 'auto'
-                ? 'Сначала первая из списка, при исчерпанном лимите берётся следующая.'
-                : modelSelect.value === TRANSCRIBE_MODEL
-                    ? 'Модель только для речи: без перевода, длинные записи режутся на части по 25 минут. Работает только она.'
-                    : 'Работает только эта модель, запасные не подключаются.';
-            updateModelsBtn();
-        }
+        // Модели пробуются по очереди: если у одной кончился лимит, берётся следующая
+        const chosenModels = () => (provider === 'groq' ? GROQ_MODELS : MODELS);
 
         function applyProviderOptions() {
             const max = MAX_PARALLEL[provider];
@@ -1378,7 +1318,6 @@ details#settings .grow{flex:1}
             for (let n = 1; n <= max; n++) concurrencySelect.add(new Option(n, n));
             concurrencySelect.value = String(Math.min(Number(concurrencyByProvider[provider]) || 3, max));
             document.getElementById('compress-label').classList.toggle('hidden', provider !== 'groq');
-            applyModelOptions();
         }
 
         function saveSettings() {
@@ -1387,7 +1326,6 @@ details#settings .grow{flex:1}
                 concurrency: concurrencyByProvider.gemini,
                 concurrencyGroq: concurrencyByProvider.groq,
                 compress: compressSelect.value,
-                models: modelChoice,
                 hideTranslation: translationHidden
             }));
         }
@@ -1399,10 +1337,6 @@ details#settings .grow{flex:1}
                 if (saved.concurrency) concurrencyByProvider.gemini = saved.concurrency;
                 if (saved.concurrencyGroq) concurrencyByProvider.groq = saved.concurrencyGroq;
                 if (['auto', 'always', 'never'].includes(saved.compress)) compressSelect.value = saved.compress;
-                for (const name of ['gemini', 'groq']) {
-                    const m = saved.models && saved.models[name];
-                    if (m && typeof m.choice === 'string') modelChoice[name] = { choice: m.choice, custom: String(m.custom || '') };
-                }
                 if (saved.hideTranslation) setTranslationHidden(true);
             } catch (e) {}
         })();
@@ -1410,45 +1344,6 @@ details#settings .grow{flex:1}
         targetLangSelect.addEventListener('change', () => { saveSettings(); updateUI(); });
         concurrencySelect.addEventListener('change', () => { concurrencyByProvider[provider] = concurrencySelect.value; saveSettings(); });
         compressSelect.addEventListener('change', saveSettings);
-        modelSelect.addEventListener('change', () => {
-            modelChoice[provider].choice = modelSelect.value;
-            applyModelOptions();
-            if (modelSelect.value === 'custom') modelCustom.focus();
-            saveSettings();
-        });
-        modelCustom.addEventListener('input', () => { modelChoice[provider].custom = modelCustom.value; saveSettings(); });
-
-        // Список моделей прямо из аккаунта: добавляет те, которых нет во встроенном списке
-        const EXCLUDED_MODEL = /tts|image|embedding|robotics|computer-use|lyria|imagen|omni|veo|aqa|research|antigravity|live|native-audio|nano|banana/i;
-        modelsRefreshBtn.addEventListener('click', async () => {
-            if (!savedApiKey || provider !== 'gemini') return;
-            modelsRefreshBtn.disabled = true;
-            try {
-                const found = [];
-                let token = '';
-                for (let page = 0; page < 10; page++) {
-                    const response = await apiFetch(`${API_ROOT}/v1beta/models?pageSize=1000${token ? `&pageToken=${encodeURIComponent(token)}` : ''}`, { headers: { 'x-goog-api-key': savedApiKey } });
-                    const data = await response.json();
-                    for (const m of data.models || []) {
-                        const name = String(m.name || '').replace(/^models\//, '');
-                        if (/^gemini-/.test(name) && !EXCLUDED_MODEL.test(name) && (m.supportedGenerationMethods || []).includes('generateContent')) found.push(name);
-                    }
-                    token = data.nextPageToken || '';
-                    if (!token) break;
-                }
-                const known = GEMINI_GROUPS.flatMap(g => g[1]);
-                extraModels.length = 0;
-                extraModels.push(...[...new Set(found)].filter(m => !known.includes(m)).sort());
-                try { localStorage.setItem(EXTRA_MODELS_KEY, JSON.stringify(extraModels)); } catch (e) {}
-                applyModelOptions();
-                showToast(extraModels.length ? `Добавлено моделей из аккаунта: ${extraModels.length}` : `Новых моделей нет, всего у вас доступно: ${found.length}`, 'success');
-            } catch (e) {
-                showToast(`Не удалось получить список: ${e.message}`, 'error');
-            } finally {
-                modelsRefreshBtn.disabled = false;
-            }
-        });
-
         // Построение промпта для Gemini (простой и надёжный режим: только таймкоды)
         function buildPrompt(duration) {
             const shouldTranslate = Boolean(targetLangSelect.value);
@@ -1513,20 +1408,6 @@ details#settings .grow{flex:1}
         // =========================================================================
         const API_ROOT = 'https://generativelanguage.googleapis.com';
         const MODELS = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash'];
-        const TRANSCRIBE_MODEL = 'gemini-3.5-transcribe';
-        // Модели Gemini, которые можно вызвать через API для расшифровки аудио (по документации Google)
-        const GEMINI_GROUPS = [
-            ['Универсальные', ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-4-argon', 'gemini-3.1-pro-preview', 'gemini-3-flash-preview']],
-            ['Только для речи', [TRANSCRIBE_MODEL]],
-            ['Старые: доступ только у тех, кто уже ими пользовался', ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro']]
-        ];
-        const EXTRA_MODELS_KEY = 'ai_transcriber_gemini_extra_models';
-        const extraModels = (() => {
-            try {
-                const known = GEMINI_GROUPS.flatMap(g => g[1]);
-                return JSON.parse(localStorage.getItem(EXTRA_MODELS_KEY) || '[]').filter(m => typeof m === 'string' && /^[\w.-]+$/.test(m) && !known.includes(m));
-            } catch (e) { return []; }
-        })();
         const INLINE_LIMIT_BYTES = 14 * 1024 * 1024;   // в Base64 это меньше 20 МБ
         const MAX_FILE_BYTES = 2 * 1024 * 1024 * 1024; // лимит File API
         const MAX_CONTINUATIONS = 5;
@@ -2014,128 +1895,6 @@ details#settings .grow{flex:1}
             return { transcript: lines.join('\n'), warning: '', model: [...new Set(used)].join(' + ') };
         }
 
-        // =========================================================================
-        // GEMINI 3.5 TRANSCRIBE: отдельная модель для речи со своим форматом запроса
-        // =========================================================================
-        const SPEECH_DIRECT_SECONDS = 28 * 60;   // со словами и таймкодами модель принимает до 30 минут
-        const SPEECH_PART_SECONDS = 25 * 60;
-
-        const offsetSeconds = (value) => {
-            const n = parseFloat(String(value === undefined || value === null ? '' : value).replace(/s$/i, ''));
-            return Number.isFinite(n) ? n : null;
-        };
-
-        // Достаём слова с временем (или просто текст, если времени нет) из ответа модели
-        function parseSpeechResponse(data) {
-            const candidate = data?.candidates?.[0];
-            const words = [];
-            const texts = [];
-            for (const part of candidate?.content?.parts || []) {
-                if (part.thought) continue;
-                const tx = part.audioTranscription || part.audio_transcription;
-                for (const w of (tx && Array.isArray(tx.words) ? tx.words : [])) {
-                    const text = String(w.word ?? w.text ?? '').trim();
-                    const start = offsetSeconds(w.startOffset ?? w.start_offset ?? w.start);
-                    if (!text || start === null) continue;
-                    const end = offsetSeconds(w.endOffset ?? w.end_offset ?? w.end);
-                    words.push({ start, end: end === null ? start : Math.max(start, end), text });
-                }
-                if (typeof part.text === 'string' && part.text.trim()) texts.push(part.text.trim());
-                else if (tx && typeof tx.text === 'string' && tx.text.trim()) texts.push(tx.text.trim());
-            }
-            const text = words.length ? words.map(w => w.text).join(' ') : texts.join('\n');
-            const finishReason = candidate?.finishReason || data?.promptFeedback?.blockReason || 'EMPTY';
-            return { words, text, finishReason };
-        }
-
-        // Текст без времени -> абзацы (на случай, если модель не вернула слова с таймкодами)
-        function plainLines(text, offset) {
-            const lines = [];
-            for (const block of text.split(/\n+/).map(l => l.trim()).filter(Boolean)) {
-                let rest = block;
-                while (rest.length > 450) {
-                    const cut = rest.slice(0, 450).search(/[.!?…»"][^.!?…»"]*$/);
-                    const at = cut > 150 ? cut + 1 : 450;
-                    lines.push(rest.slice(0, at).trim());
-                    rest = rest.slice(at).trim();
-                }
-                if (rest) lines.push(rest);
-            }
-            if (lines.length) lines[0] = `[${clock(offset)}] ${lines[0]}`;
-            return lines;
-        }
-
-        function requestSpeech(apiKey, fileData, onModel) {
-            return tryModels([TRANSCRIBE_MODEL], async (model) => {
-                const send = (config) => apiFetch(`${API_ROOT}/v1beta/models/${model}:generateContent`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-                    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ fileData }] }], generationConfig: { audioTranscriptionConfig: config } })
-                });
-                let response;
-                try {
-                    response = await send({ languageCodes: [], wordTimestamp: true });
-                } catch (e) {
-                    // Если таймкоды слов не приняты, просим хотя бы текст
-                    if (e.status === 400 && !e.keyError && !e.daily) response = await send({ languageCodes: [] });
-                    else throw e;
-                }
-                const parsed = parseSpeechResponse(await response.json());
-                return { ...parsed, emptyReason: `Модель ${model} вернула пустой ответ (причина: ${parsed.finishReason}).` };
-            }, onModel);
-        }
-
-        async function transcribeSpeech(item, apiKey, onProgress, onModel) {
-            const duration = await mediaDuration(item);
-            const mimeType = getValidMimeType(item.file);
-            item.status = 'uploading';
-            updateUI();
-            let parts;
-            if (mimeType.startsWith('audio/') && duration > 0 && duration <= SPEECH_DIRECT_SECONDS) {
-                parts = [{ blob: item.file, name: item.file.name, mime: mimeType, offset: 0 }];
-            } else {
-                // Видео и длинные записи: достаём звук и режем на части, чтобы таймкоды слов были доступны
-                onProgress('Читаем звук из файла...', 3);
-                const samples = await decodeMono16k(item.file);
-                throwIfCancelled();
-                parts = (await encodeMp3Parts(samples, onProgress, SPEECH_PART_SECONDS))
-                    .map((part, i) => ({ ...part, name: `part${i + 1}.mp3`, mime: 'audio/mpeg' }));
-            }
-
-            const lines = [];
-            const used = [];
-            const warnings = [];
-            const uploaded = [];
-            try {
-                for (const [i, part] of parts.entries()) {
-                    throwIfCancelled();
-                    const prefix = parts.length > 1 ? `Часть ${i + 1} из ${parts.length}: ` : '';
-                    item.status = 'uploading';
-                    updateUI();
-                    const file = part.blob instanceof File ? part.blob : new File([part.blob], part.name, { type: part.mime });
-                    const up = await uploadMediaViaFileApi(file, part.mime, apiKey, (text, pct) => onProgress(prefix + text, pct));
-                    uploaded.push(up.name);
-                    throwIfCancelled();
-                    item.status = 'processing';
-                    item.progress = '';
-                    updateUI();
-                    if (prefix) onProgress(`${prefix}расшифровываем`);
-                    const result = await requestSpeech(apiKey, { mimeType: up.mimeType, fileUri: up.fileUri }, onModel);
-                    used.push(result.model);
-                    if (result.words.length) {
-                        lines.push(...groqLines(result.words, part.offset));
-                    } else {
-                        lines.push(...plainLines(result.text, part.offset));
-                        warnings.push('Модель не вернула таймкоды: текст идёт без привязки ко времени.');
-                    }
-                    if (result.finishReason !== 'STOP') warnings.push(`Расшифровка может быть неполной (причина остановки: ${result.finishReason}).`);
-                }
-            } finally {
-                uploaded.forEach(name => deleteUploadedFile(name, apiKey));
-            }
-            return { transcript: lines.join('\n'), warning: [...new Set(warnings)].join(' '), model: [...new Set(used)].join(' + ') };
-        }
-
         // Полная расшифровка: если ответ упёрся в лимит длины, запрашиваем продолжение
         async function transcribeMedia(apiKey, mediaPart, onProgress, onModel, duration) {
             const prompt = buildPrompt(duration);
@@ -2207,9 +1966,6 @@ details#settings .grow{flex:1}
                 let outcome;
                 if (provider === 'groq') {
                     outcome = await transcribeGroq(item, apiKey, onProgress, onModel);
-                } else if (isSpeechModelChosen()) {
-                    if (item.file.size > MAX_FILE_BYTES) throw new Error('Файл больше 2 ГБ: это предел Gemini File API.');
-                    outcome = await transcribeSpeech(item, apiKey, onProgress, onModel);
                 } else {
                 if (item.file.size > MAX_FILE_BYTES) throw new Error('Файл больше 2 ГБ: это предел Gemini File API.');
 
@@ -2288,9 +2044,7 @@ details#settings .grow{flex:1}
 
             if (targets.some(t => t.edited) && !confirm('Вы редактировали этот текст. Расшифровать заново и заменить его?')) return;
 
-            if ((provider === 'groq' || isSpeechModelChosen()) && targetLangSelect.value) {
-                showToast(`${provider === 'groq' ? 'Groq' : 'Эта модель'} не переводит: тексты будут без перевода`, 'info');
-            }
+            if (provider === 'groq' && targetLangSelect.value) showToast('Groq не переводит: тексты будут без перевода', 'info');
             isProcessingBatch = true;
             batchAbort = new AbortController();
             const total = targets.length;
