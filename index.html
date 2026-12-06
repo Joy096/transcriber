@@ -114,6 +114,7 @@ details#settings[open] summary .chev{transform:rotate(180deg)}
 details#settings .grow{flex:1}
 .settings-body{max-height:44vh;overflow-y:auto;padding:4px 12px 12px;display:flex;flex-direction:column;gap:10px}
 .label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700}
+.label small{font-weight:400;font-size:12px;line-height:1.4;opacity:.85}
 .field{width:100%;min-width:0;min-height:44px;border-radius:12px;border:2px solid var(--line);background:#fff;color:var(--ink);padding:0 12px;font-weight:500}
 .row{display:flex;gap:8px;align-items:center}
 .key-pill{flex:none;display:flex;align-items:center;gap:4px;padding:6px;border-radius:16px;background:var(--green-deep)}
@@ -384,6 +385,11 @@ details#settings .grow{flex:1}
               <option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option>
             </select>
           </label>
+          <label class="label" for="model-select">Модель
+            <select id="model-select" class="field"></select>
+            <input type="text" id="model-custom" class="field hidden" placeholder="Название модели, например gemini-3.8-flash" autocomplete="off" spellcheck="false" aria-label="Название модели">
+            <small id="model-hint"></small>
+          </label>
           <label class="label hidden" id="compress-label" for="compress-select">Сжатие для Groq
             <select id="compress-select" class="field">
               <option value="auto">Только файлы больше 24 МБ</option>
@@ -537,6 +543,8 @@ details#settings .grow{flex:1}
 
         const concurrencySelect = document.getElementById('concurrency-select');
         const compressSelect = document.getElementById('compress-select');
+        const modelSelect = document.getElementById('model-select');
+        const modelCustom = document.getElementById('model-custom');
 
         const apiKeyInput = document.getElementById('api-key-input');
         const apiKeyEditor = document.getElementById('api-key-editor');
@@ -1292,12 +1300,41 @@ details#settings .grow{flex:1}
         const MAX_PARALLEL = { gemini: 5, groq: 20 };
         const concurrencyByProvider = { gemini: '3', groq: '3' };
 
+        // Выбор модели: 'auto' (по очереди, если у одной кончился лимит), конкретная или своё название
+        const modelChoice = { gemini: { choice: 'auto', custom: '' }, groq: { choice: 'auto', custom: '' } };
+        const modelList = () => (provider === 'groq' ? GROQ_MODELS : MODELS);
+
+        function chosenModels() {
+            const { choice, custom } = modelChoice[provider];
+            const list = modelList();
+            if (choice === 'custom') {
+                const name = custom.trim().replace(/^models\//, '');
+                return /^[\w.-]+$/.test(name) ? [name] : list;
+            }
+            return list.includes(choice) ? [choice] : list;
+        }
+
+        function applyModelOptions() {
+            const { choice, custom } = modelChoice[provider];
+            modelSelect.textContent = '';
+            modelSelect.add(new Option('Авто: по очереди, если лимит кончился', 'auto'));
+            for (const model of modelList()) modelSelect.add(new Option(modelLabel(model), model));
+            modelSelect.add(new Option('Другая: ввести название', 'custom'));
+            modelSelect.value = [...modelSelect.options].some(o => o.value === choice) ? choice : 'auto';
+            modelCustom.value = custom;
+            modelCustom.classList.toggle('hidden', modelSelect.value !== 'custom');
+            document.getElementById('model-hint').textContent = modelSelect.value === 'auto'
+                ? 'Сначала первая из списка, при исчерпанном лимите берётся следующая.'
+                : 'Работает только эта модель, запасные не подключаются.';
+        }
+
         function applyProviderOptions() {
             const max = MAX_PARALLEL[provider];
             concurrencySelect.textContent = '';
             for (let n = 1; n <= max; n++) concurrencySelect.add(new Option(n, n));
             concurrencySelect.value = String(Math.min(Number(concurrencyByProvider[provider]) || 3, max));
             document.getElementById('compress-label').classList.toggle('hidden', provider !== 'groq');
+            applyModelOptions();
         }
 
         function saveSettings() {
@@ -1306,6 +1343,7 @@ details#settings .grow{flex:1}
                 concurrency: concurrencyByProvider.gemini,
                 concurrencyGroq: concurrencyByProvider.groq,
                 compress: compressSelect.value,
+                models: modelChoice,
                 hideTranslation: translationHidden
             }));
         }
@@ -1317,6 +1355,10 @@ details#settings .grow{flex:1}
                 if (saved.concurrency) concurrencyByProvider.gemini = saved.concurrency;
                 if (saved.concurrencyGroq) concurrencyByProvider.groq = saved.concurrencyGroq;
                 if (['auto', 'always', 'never'].includes(saved.compress)) compressSelect.value = saved.compress;
+                for (const name of ['gemini', 'groq']) {
+                    const m = saved.models && saved.models[name];
+                    if (m && typeof m.choice === 'string') modelChoice[name] = { choice: m.choice, custom: String(m.custom || '') };
+                }
                 if (saved.hideTranslation) setTranslationHidden(true);
             } catch (e) {}
         })();
@@ -1324,7 +1366,13 @@ details#settings .grow{flex:1}
         targetLangSelect.addEventListener('change', () => { saveSettings(); updateUI(); });
         concurrencySelect.addEventListener('change', () => { concurrencyByProvider[provider] = concurrencySelect.value; saveSettings(); });
         compressSelect.addEventListener('change', saveSettings);
-        applyProviderOptions();
+        modelSelect.addEventListener('change', () => {
+            modelChoice[provider].choice = modelSelect.value;
+            applyModelOptions();
+            if (modelSelect.value === 'custom') modelCustom.focus();
+            saveSettings();
+        });
+        modelCustom.addEventListener('input', () => { modelChoice[provider].custom = modelCustom.value; saveSettings(); });
 
         // Построение промпта для Gemini (простой и надёжный режим: только таймкоды)
         function buildPrompt(duration) {
@@ -1595,12 +1643,22 @@ details#settings .grow{flex:1}
             };
             const body = JSON.stringify(payload);
 
-            return tryModels(MODELS, async (model) => {
-                const response = await apiFetch(`${API_ROOT}/v1beta/models/${model}:generateContent`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-                    body
-                });
+            const plainBody = JSON.stringify({ ...payload, generationConfig: { maxOutputTokens: 65536 } });
+            const send = (model, text) => apiFetch(`${API_ROOT}/v1beta/models/${model}:generateContent`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+                body: text
+            });
+
+            return tryModels(chosenModels(), async (model) => {
+                let response;
+                try {
+                    response = await send(model, body);
+                } catch (e) {
+                    // Не все модели понимают настройку «думать меньше»: пробуем эту же модель без неё
+                    if (e.status === 400 && /thinking/i.test(e.message)) response = await send(model, plainBody);
+                    else throw e;
+                }
                 const data = await response.json();
                 const candidate = data?.candidates?.[0];
                 const text = (candidate?.content?.parts || [])
@@ -1640,7 +1698,7 @@ details#settings .grow{flex:1}
             const after = loadSpentModels();
             if (lastError?.daily && models.every(m => after[m])) {
                 const time = new Date(Math.min(...models.map(m => after[m]))).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-                throw new ApiError(`${provider === 'groq' ? 'Лимит' : 'Дневной лимит'} ${PROVIDERS[provider].server} исчерпан на всех моделях. Обновится около ${time}.`, 429);
+                throw new ApiError(`${provider === 'groq' ? 'Лимит' : 'Дневной лимит'} ${PROVIDERS[provider].server} исчерпан ${models.length > 1 ? 'на всех моделях' : 'на выбранной модели'}. Обновится около ${time}.`, 429);
             }
             throw lastError || new Error('Нейросеть вернула пустой ответ.');
         }
@@ -1818,7 +1876,7 @@ details#settings .grow{flex:1}
         }
 
         function requestGroq(apiKey, blob, name, onModel) {
-            return tryModels(GROQ_MODELS, async (model) => {
+            return tryModels(chosenModels(), async (model) => {
                 const form = new FormData();
                 form.append('file', blob, name);
                 form.append('model', model);
@@ -2326,6 +2384,8 @@ details#settings .grow{flex:1}
         // При открытии страницы показываем уже сохранённый ключ
         applyKeyModeUI();
         updateUI();
+        // Списки моделей объявлены выше по коду, поэтому настройки сервиса применяем в самом конце
+        applyProviderOptions();
 </script>
 </body>
 </html>
