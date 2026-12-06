@@ -385,7 +385,7 @@ details#settings .grow{flex:1}
           </label>
           <label class="label" for="concurrency-select">Файлов одновременно
             <select id="concurrency-select" class="field">
-              <option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option>
+              <option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option>
             </select>
           </label>
           <label class="label" for="model-select">Модель
@@ -1318,7 +1318,7 @@ details#settings .grow{flex:1}
 
         // Сколько файлов можно слать одновременно: у Gemini до 5, у Groq до 20 (его лимит 20 запросов в минуту)
         const MAX_PARALLEL = { gemini: 5, groq: 20 };
-        const concurrencyByProvider = { gemini: '3', groq: '3' };
+        const concurrencyByProvider = { gemini: '2', groq: '3' };
 
         // Выбор модели: 'auto' (по очереди, если у одной кончился лимит), конкретная или своё название
         const modelChoice = { gemini: { choice: 'auto', custom: '' }, groq: { choice: 'auto', custom: '' } };
@@ -1512,11 +1512,11 @@ details#settings .grow{flex:1}
         // РАБОТА С GEMINI API
         // =========================================================================
         const API_ROOT = 'https://generativelanguage.googleapis.com';
-        const MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+        const MODELS = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash'];
         const TRANSCRIBE_MODEL = 'gemini-3.5-transcribe';
         // Модели Gemini, которые можно вызвать через API для расшифровки аудио (по документации Google)
         const GEMINI_GROUPS = [
-            ['Универсальные', ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-4-argon', 'gemini-3.1-pro-preview', 'gemini-3-flash-preview']],
+            ['Универсальные', ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-4-argon', 'gemini-3.1-pro-preview', 'gemini-3-flash-preview']],
             ['Только для речи', [TRANSCRIBE_MODEL]],
             ['Старые: доступ только у тех, кто уже ими пользовался', ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro']]
         ];
